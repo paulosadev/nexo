@@ -7,6 +7,20 @@ App desktop pessoal para Windows. Uma pílula fica colada no topo da tela, sempr
 
 Fechada, a pílula mostra só a marca e, se houver um Pomodoro rodando, o timer. Para abrir o painel do módulo, basta clicar nela ou usar o atalho `Ctrl+Shift+Espaço`. O resto da janela é transparente e deixa o clique passar para o que está atrás.
 
+<p align="center">
+  <img src="docs/pilula-fechada.png" width="420" alt="Pílula fechada no topo da tela, com a marca Nexo e o timer do Pomodoro em 14:47">
+</p>
+
+**Casa aberta**: aparelhos lado a lado, com o botão de energia alinhado no pé de cada card.
+
+![Painel Casa aberto com luz, ventilador, ar-condicionado e controle do projetor](docs/casa-aberta.png)
+
+**Foco aberto**: Pomodoro, o dia de estudos e os ajustes em três colunas.
+
+![Painel Foco aberto com o timer, as matérias do dia e os ajustes do Pomodoro](docs/foco-aberto.png)
+
+<sub>As imagens usam dados fictícios e são geradas com `npm run capturas`.</sub>
+
 ## Módulos
 
 ### Foco
@@ -47,11 +61,15 @@ src/
   modules/foco/      módulo Foco
   modules/casa/      módulo Casa
   styles/
+  demo/              cena com dados fictícios usada nas capturas do README
 casa-server/
   nexo_casa/         servidor FastAPI (config, tuya, casa, app)
   requirements.txt
   devices.example.json
-scripts/gerar-icones.js
+scripts/
+  gerar-icones.js    ícones do app e da bandeja
+  capturas.js        gera as imagens de docs/
+docs/                capturas do README
 ```
 
 Cada módulo exporta `{ id, nome, Icone, usarEstado, Indicador, Progresso, Painel }` e é registrado em `src/core/modulos.js`. As ações dos módulos (por exemplo `casa.ligar`) ficam em `src/core/acoes.js`, que é a base para as Rotinas da fase 2.
@@ -96,6 +114,7 @@ Outros scripts:
 | `npm run build` | Gera a interface em `dist/` |
 | `npm start` | Gera a interface e abre o Electron sem o Vite |
 | `npm run test:casa` | Testa o ciclo de vida do servidor da Casa (porta 18765) |
+| `npm run capturas` | Gera as imagens do README em `docs/` a partir da cena de demonstração |
 | `npm run dist` | Gera o instalador do Windows |
 
 Para usar um Python específico, defina `NEXO_PYTHON` com o caminho do executável.

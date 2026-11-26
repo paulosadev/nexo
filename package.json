@@ -10,7 +10,8 @@
     "build": "vite build",
     "start": "vite build && electron .",
     "dist": "vite build && electron-builder --win",
-    "test:casa": "node electron/teste-casa-servidor.js"
+    "test:casa": "node electron/teste-casa-servidor.js",
+    "capturas": "concurrently -k -s first -n vite,captura \"vite\" \"wait-on tcp:127.0.0.1:5174 && electron scripts/capturas.js\""
   },
   "dependencies": {
     "@fontsource/space-grotesk": "^5.1.0",

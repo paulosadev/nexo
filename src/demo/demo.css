@@ -1,0 +1,17 @@
+/* "papel de parede" atrás da pílula, só para as capturas */
+html,
+body,
+#root {
+  background:
+    radial-gradient(120% 90% at 20% 0%, #2b4466 0%, transparent 60%),
+    radial-gradient(90% 80% at 100% 100%, #3a2f5c 0%, transparent 55%),
+    #141c28;
+}
+
+/* captura estática: tudo já no estado final */
+*,
+*::before,
+*::after {
+  animation: none !important;
+  transition: none !important;
+}
