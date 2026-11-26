@@ -1,0 +1,69 @@
+{
+  "name": "nexo",
+  "productName": "Nexo",
+  "version": "0.1.0",
+  "description": "Assistente desktop pessoal: pílula no topo da tela com módulos de estudo (Foco) e casa (Casa)",
+  "author": "Paulo Levy Soares e Sá",
+  "main": "electron/main.js",
+  "scripts": {
+    "dev": "concurrently -k -n vite,electron \"vite\" \"wait-on tcp:127.0.0.1:5174 && cross-env VITE_DEV_SERVER_URL=http://127.0.0.1:5174 electron .\"",
+    "build": "vite build",
+    "start": "vite build && electron .",
+    "dist": "vite build && electron-builder --win",
+    "test:casa": "node electron/teste-casa-servidor.js"
+  },
+  "dependencies": {
+    "@fontsource/space-grotesk": "^5.1.0",
+    "@supabase/supabase-js": "^2.112.4",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "^5.0.0",
+    "concurrently": "^9.1.0",
+    "cross-env": "^7.0.3",
+    "electron": "^39.0.0",
+    "electron-builder": "^26.0.0",
+    "vite": "^7.0.0",
+    "wait-on": "^8.0.1"
+  },
+  "build": {
+    "appId": "com.nexo.desktop",
+    "productName": "Nexo",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "dist/**/*",
+      "electron/**/*",
+      "!electron/teste-*.js",
+      "build/tray.png",
+      "build/icon.png"
+    ],
+    "extraResources": [
+      {
+        "from": "casa-server",
+        "to": "casa-server",
+        "filter": [
+          "nexo_casa/**/*.py",
+          "requirements.txt",
+          "devices.example.json"
+        ]
+      }
+    ],
+    "win": {
+      "target": "nsis",
+      "icon": "build/icon.ico"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "shortcutName": "Nexo"
+    }
+  },
+  "allowScripts": {
+    "electron@39.8.10": true,
+    "esbuild@0.28.2": true,
+    "electron-winstaller@5.4.0": true
+  }
+}

@@ -1,0 +1,406 @@
+/* ---------- painel Casa (faixa de cards iguais) ---------- */
+.painel-casa {
+  --card: #0f151c;
+  --card-borda: rgba(255, 255, 255, 0.06);
+  --tecla: #141b23;
+  --tecla2: #18212b;
+  --tecla-ativa: #223040;
+  --texto3: #c3d3e3;
+}
+
+.casa-topo {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 20px 0;
+}
+
+.casa-titulo {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  min-width: 0;
+}
+
+.casa-titulo h2 {
+  margin: 0;
+  font-family: var(--display);
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.casa-titulo p {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--texto2);
+}
+
+.casa-status {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--texto2);
+}
+
+.casa-status-ponto {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.status-online {
+  color: #7ad9a4;
+}
+
+.status-online .casa-status-ponto {
+  background: var(--sucesso);
+  box-shadow: 0 0 0 3px rgba(91, 196, 138, 0.18);
+}
+
+.status-iniciando {
+  color: var(--ambar);
+}
+
+.status-iniciando .casa-status-ponto {
+  animation: aguardando 1s ease-in-out infinite;
+}
+
+.status-offline,
+.status-parado {
+  color: var(--perigo);
+}
+
+.casa-conteudo {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 14px 20px 20px;
+}
+
+.casa-conteudo > .dica,
+.casa-conteudo > .vazio {
+  margin: auto;
+}
+
+.casa-offline {
+  margin: auto;
+  max-width: 380px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 6px;
+}
+
+.casa-offline strong {
+  font-family: var(--display);
+  font-size: 16px;
+  color: var(--perigo);
+}
+
+.casa-offline p {
+  margin: 0;
+  color: var(--texto2);
+  line-height: 1.45;
+  font-size: 13px;
+  user-select: text;
+}
+
+.casa-offline .botao {
+  margin-top: 6px;
+}
+
+/* ---------- cards ---------- */
+.aparelhos {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: repeat(var(--colunas, 4), minmax(0, 1fr));
+  grid-auto-rows: 1fr; /* todos com a mesma altura */
+  gap: 12px;
+}
+
+.aparelho {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px;
+  border-radius: 18px;
+  background: var(--card);
+  border: 1px solid var(--card-borda);
+  transition: background 0.25s, border-color 0.25s, opacity 0.2s;
+}
+
+.aparelho.ligado {
+  background: linear-gradient(180deg, rgba(155, 203, 255, 0.13), rgba(155, 203, 255, 0.03));
+  border-color: rgba(155, 203, 255, 0.28);
+}
+
+.aparelho.sem-conexao {
+  opacity: 0.65;
+}
+
+.aparelho-cabecalho {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.aparelho-cabecalho strong {
+  font-size: 14px;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.aparelho-cabecalho span {
+  font-size: 12px;
+  color: var(--texto2);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.aparelho.ligado .aparelho-cabecalho span {
+  color: #a9c4de;
+}
+
+.aparelho-cabecalho .aparelho-erro {
+  color: var(--perigo);
+  user-select: text;
+}
+
+/* miolo: ocupa o espaço entre o título e o botão de energia */
+.aparelho-miolo {
+  flex: 1;
+  min-height: 0;
+}
+
+.aparelho-miolo:has(> .aparelho-icone) {
+  display: grid;
+  place-items: center;
+}
+
+.aparelho-icone {
+  width: 76px;
+  height: 76px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: #121a22;
+  color: #6f8499;
+  transition: background 0.25s, color 0.25s;
+}
+
+.aparelho.ligado .aparelho-icone {
+  background: radial-gradient(circle, rgba(155, 203, 255, 0.28), rgba(155, 203, 255, 0) 70%);
+  color: var(--destaque);
+}
+
+/* energia no pé: mesma altura e posição em todos os cards */
+.botao-energia,
+.botao-energia-vazio {
+  flex-shrink: 0;
+  height: 40px;
+}
+
+.botao-energia {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: var(--tecla2);
+  color: var(--texto3);
+  font-size: 13px;
+  font-weight: 600;
+  transition: background 0.2s, color 0.2s, border-color 0.2s, scale 0.12s;
+}
+
+.botao-energia:hover:not(:disabled) {
+  border-color: rgba(155, 203, 255, 0.45);
+  color: var(--texto);
+}
+
+.botao-energia[aria-pressed='true'] {
+  background: var(--destaque);
+  border-color: var(--destaque);
+  color: #06223f;
+}
+
+.botao-energia[aria-pressed='true']:hover:not(:disabled) {
+  background: #b3d7ff;
+  color: #06223f;
+}
+
+.aparelho button:active:not(:disabled) {
+  scale: 0.96;
+}
+
+.aparelho button:disabled {
+  cursor: progress;
+}
+
+.aparelho.ocupado .botao-energia {
+  animation: aguardando 1s ease-in-out infinite;
+}
+
+@keyframes aguardando {
+  50% {
+    opacity: 0.55;
+  }
+}
+
+.aparelho button:focus-visible {
+  outline: 2px solid var(--destaque);
+  outline-offset: 1px;
+}
+
+/* ---------- ar-condicionado ---------- */
+.controles-ar {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 10px;
+}
+
+.temperatura {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.temperatura-valor {
+  font-family: var(--display);
+  font-size: 32px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.temperatura-valor small {
+  font-size: 15px;
+  color: var(--texto2);
+  vertical-align: top;
+}
+
+.botao-quadrado {
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: var(--tecla);
+  color: var(--texto);
+  font-size: 16px;
+  line-height: 1;
+  transition: border-color 0.15s;
+}
+
+.botao-quadrado:hover:not(:disabled) {
+  border-color: rgba(155, 203, 255, 0.45);
+}
+
+.segmentado {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 10px;
+  background: var(--tecla);
+}
+
+.segmentado button {
+  height: 28px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--texto2);
+  font-size: 11px;
+  font-weight: 700;
+  transition: background 0.18s, color 0.18s;
+}
+
+.segmentado button:hover:not(:disabled) {
+  color: var(--texto);
+}
+
+.segmentado button.ativo {
+  background: var(--tecla-ativa);
+  color: var(--destaque);
+}
+
+.vento {
+  height: 28px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--texto2);
+  font-size: 12px;
+}
+
+.vento strong {
+  color: var(--texto3);
+  font-weight: 600;
+}
+
+.vento:hover:not(:disabled) {
+  background: var(--tecla);
+}
+
+/* ---------- controle remoto (projetor) ---------- */
+.teclado-ir {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-auto-rows: minmax(0, 1fr);
+  gap: 5px;
+}
+
+.tecla {
+  min-height: 0;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 9px;
+  background: var(--tecla2);
+  color: var(--texto3);
+  font-size: 11px;
+  font-weight: 600;
+  transition: background 0.15s, color 0.15s;
+}
+
+.tecla.canto {
+  background: var(--tecla);
+}
+
+.tecla.centro {
+  background: var(--tecla-ativa);
+  color: var(--destaque);
+  border-radius: 50%;
+  aspect-ratio: 1;
+  height: 100%;
+  justify-self: center;
+}
+
+.tecla:hover:not(:disabled) {
+  background: var(--tecla-ativa);
+  color: var(--texto);
+}

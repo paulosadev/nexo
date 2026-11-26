@@ -1,0 +1,14 @@
+node_modules
+dist
+release
+.env
+
+# Casa: segredos e dados locais (nunca versionar)
+devices.json
+devices.json.bak*
+descobertos.json
+token
+casa-server/data/
+__pycache__/
+*.pyc
+.venv/

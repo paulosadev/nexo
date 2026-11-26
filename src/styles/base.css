@@ -1,0 +1,186 @@
+/* paleta escura do FocoAprova (src/theme.js do app) */
+:root {
+  --fundo: #0c131b;
+  --superficie: #141d27;
+  --superficie2: #1a2530;
+  --borda: #28394a;
+  --texto: #e4edf7;
+  --texto2: #93aac2;
+  --fraco: #64798e;
+  --destaque: #9bcbff;
+  --destaque-texto: #042c53;
+  --ambar: #efaf3f;
+  --perigo: #e07a6f;
+  --sucesso: #5bc48a;
+  --display: 'Space Grotesk', 'Segoe UI', sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  margin: 0;
+  height: 100%;
+  background: transparent;
+  overflow: hidden;
+  user-select: none;
+}
+
+body {
+  font-family: 'Segoe UI', system-ui, sans-serif;
+  color: var(--texto);
+  font-size: 14px;
+}
+
+button {
+  font: inherit;
+  cursor: pointer;
+}
+
+input,
+select {
+  font: inherit;
+  color: var(--texto);
+  background: var(--superficie2);
+  border: 1px solid var(--borda);
+  border-radius: 8px;
+  padding: 9px 11px;
+  outline: none;
+  width: 100%;
+  user-select: text;
+}
+
+input:focus,
+select:focus {
+  border-color: var(--destaque);
+}
+
+/* ---------- botões ---------- */
+.botao {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border-radius: 8px;
+  padding: 10px 14px;
+  font-weight: 600;
+  border: 1px solid transparent;
+}
+
+.botao:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.botao-primario {
+  background: var(--destaque);
+  color: var(--destaque-texto);
+}
+
+.botao-secundario {
+  background: var(--superficie);
+  border-color: var(--borda);
+  color: var(--texto);
+}
+
+.botao-grande {
+  flex: 1;
+}
+
+.botao-pequeno {
+  padding: 6px 12px;
+  font-size: 13px;
+}
+
+.botao-google {
+  width: 100%;
+  background: #fff;
+  color: #1f2a35;
+}
+
+.link {
+  border: none;
+  background: none;
+  color: var(--destaque);
+  padding: 0;
+  font-size: 12px;
+}
+
+.rodape-acoes {
+  display: flex;
+  gap: 14px;
+}
+
+.painel-rodape .link {
+  color: var(--texto2);
+}
+
+.dica {
+  color: var(--fraco);
+  font-size: 12px;
+  line-height: 1.45;
+  margin: 8px 0;
+}
+
+.centro {
+  text-align: center;
+}
+/* ---------- cartões (mesmo Cartao do app) ---------- */
+.cartao {
+  background: var(--superficie);
+  border: 1px solid var(--borda);
+  border-radius: 12px;
+  padding: 14px;
+}
+
+.titulo-cartao {
+  margin: 0 0 12px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--texto2);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.linha-titulo-cartao {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+
+.linha-titulo-cartao .titulo-cartao {
+  margin: 0;
+}
+
+.vazio {
+  margin: 0;
+  color: var(--fraco);
+  font-size: 13px;
+}
+
+/* permite animar width/height de/para auto e fit-content (o notch cresce a partir do tamanho natural) */
+:root {
+  interpolate-size: allow-keywords;
+}
+
+.link.bloco {
+  display: block;
+  margin-top: 8px;
+}
+
+.vazio.centro {
+  text-align: center;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}

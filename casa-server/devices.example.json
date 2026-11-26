@@ -1,0 +1,44 @@
+{
+  "tuya_api": {
+    "api_key": "SEU_ACCESS_ID",
+    "api_secret": "SEU_ACCESS_SECRET",
+    "api_region": "us"
+  },
+  "devices": [
+    {
+      "name": "Luz da mesa",
+      "type": "light",
+      "id": "ID_DO_DISPOSITIVO",
+      "ip": "192.168.0.10",
+      "key": "LOCAL_KEY",
+      "version": 3.3,
+      "switch_dp": "20",
+      "bright_dp": "22",
+      "mode_dp": "21",
+      "color_dp": "24"
+    },
+    {
+      "name": "Tomada",
+      "type": "switch",
+      "id": "ID_DO_DISPOSITIVO",
+      "ip": "192.168.0.11",
+      "key": "LOCAL_KEY",
+      "version": 3.3,
+      "switch_dp": "1"
+    },
+    {
+      "name": "Ar Condicionado",
+      "type": "cloud_ac",
+      "id": "ID_DO_CONTROLE_DO_AR",
+      "infrared_id": "ID_DO_BLASTER_IR"
+    },
+    {
+      "name": "Projetor",
+      "type": "ir_remote",
+      "id": "ID_DO_CONTROLE",
+      "infrared_id": "ID_DO_BLASTER_IR",
+      "buttons": ["PowerOn", "PowerOff", "Mute", "Volume+", "Volume-"],
+      "power_separado": false
+    }
+  ]
+}
