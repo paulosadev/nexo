@@ -93,8 +93,11 @@ function validarLista(json, env = process.env) {
     if (!idOk(s, 'sites', i)) return;
     const url = urlSegura(s.url);
     if (!url) return erros.push(`${s.id}: a "url" precisa começar com https://.`);
+    // "icone" opcional: URL https de uma imagem para usar no lugar do favicon
+    const icone = s.icone === undefined ? null : urlSegura(s.icone);
+    if (s.icone !== undefined && !icone) erros.push(`${s.id}: o "icone" precisa começar com https:// (ignorado).`);
     ids.add(s.id);
-    sites.push({ id: s.id, nome: s.nome.trim(), apelidos: apelidos(s.apelidos), url });
+    sites.push({ id: s.id, nome: s.nome.trim(), apelidos: apelidos(s.apelidos), url, icone });
   });
 
   (Array.isArray(json.apps) ? json.apps : []).forEach((a, i) => {

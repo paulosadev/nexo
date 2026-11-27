@@ -1,6 +1,16 @@
 import { useState } from 'react';
 import ControleVolume from '../../core/ControleVolume';
-import { IconeAnterior, IconeBusca, IconeMusica, IconePausa, IconePlay, IconeProxima } from '../../core/icones';
+import {
+  IconeAnterior,
+  IconeBusca,
+  IconeMudo,
+  IconeMusica,
+  IconePausa,
+  IconePlay,
+  IconeProxima,
+  IconeVolume,
+} from '../../core/icones';
+import BarraProgresso from './BarraProgresso';
 
 const TIPOS = [
   { id: 'track', rotulo: 'Música' },
@@ -9,28 +19,50 @@ const TIPOS = [
   { id: 'playlist', rotulo: 'Playlist' },
 ];
 
-export default function PainelMusica({ estado }) {
-  const { situacao } = estado;
+const capaValida = (url) => !!url && /^(https:\/\/|data:image\/)/.test(url);
 
-  let conteudo;
-  if (!situacao) conteudo = <p className="dica centro musica-meio">Carregando…</p>;
-  else if (!situacao.configurado) conteudo = <Configurar estado={estado} />;
-  else if (!situacao.conectado) conteudo = <Conectar estado={estado} />;
-  else conteudo = <Player estado={estado} />;
+// Mesmo desenho da Casa: cabeçalho com status e uma faixa de cards da mesma altura.
+export default function PainelMusica({ estado }) {
+  const { situacao, erro } = estado;
+  const conectado = !!situacao?.conectado;
+
+  let resumo = 'Spotify';
+  if (conectado && estado.estado?.dispositivo) resumo = `Tocando em ${estado.estado.dispositivo}`;
+  else if (situacao && !situacao.configurado) resumo = 'Falta configurar o app do Spotify';
+  else if (situacao && !conectado) resumo = 'Falta entrar na sua conta';
 
   return (
     <div className="painel-modulo painel-musica">
-      {conteudo}
-      <footer className="painel-rodape">
-        <span className={estado.erro ? 'sistema-aviso aviso-erro' : 'sistema-aviso'} role="status">
-          {estado.erro ?? (estado.estado?.dispositivo ? `Tocando em ${estado.estado.dispositivo}` : 'Spotify')}
-        </span>
-        {situacao?.conectado && (
-          <button className="link" onClick={estado.desconectar}>
-            Desconectar
-          </button>
+      <header className="casa-topo">
+        <div className="casa-titulo">
+          <h2>Música</h2>
+          <p>{resumo}</p>
+        </div>
+        <div className="sistema-topo-direita">
+          {erro && <p className="sistema-status aviso-erro">{erro}</p>}
+          {conectado && (
+            <button className="link discreto" onClick={estado.desconectar}>
+              Desconectar
+            </button>
+          )}
+          <p className={`casa-status status-${conectado ? 'online' : 'parado'}`}>
+            <span className="casa-status-ponto" aria-hidden="true" />
+            {conectado ? 'Conectado' : 'Desconectado'}
+          </p>
+        </div>
+      </header>
+
+      <main className="casa-conteudo">
+        {!situacao && <p className="dica centro">Carregando…</p>}
+        {situacao && !situacao.configurado && <Configurar estado={estado} />}
+        {situacao?.configurado && !conectado && <Conectar estado={estado} />}
+        {conectado && (
+          <div className="musica-faixa">
+            <Player estado={estado} />
+            <Busca estado={estado} />
+          </div>
         )}
-      </footer>
+      </main>
     </div>
   );
 }
@@ -38,7 +70,7 @@ export default function PainelMusica({ estado }) {
 function Configurar({ estado }) {
   const [id, setId] = useState('');
   return (
-    <div className="musica-config">
+    <section className="musica-card musica-config">
       <div>
         <h3>Conectar o Spotify</h3>
         <ol>
@@ -72,21 +104,19 @@ function Configurar({ estado }) {
           Salvar
         </button>
       </form>
-    </div>
+    </section>
   );
 }
 
 function Conectar({ estado }) {
   return (
-    <div className="musica-config musica-meio">
-      <div className="centro">
-        <h3>Entrar no Spotify</h3>
-        <p className="dica">O navegador abre para você autorizar. O login fica guardado só neste PC.</p>
-        <button className="botao botao-primario" onClick={estado.conectar} disabled={estado.conectando}>
-          {estado.conectando ? 'Esperando o navegador…' : 'Conectar com o Spotify'}
-        </button>
-      </div>
-    </div>
+    <section className="musica-card musica-config musica-centro">
+      <h3>Entrar no Spotify</h3>
+      <p className="dica">O navegador abre para você autorizar. O login fica guardado só neste PC.</p>
+      <button className="botao botao-primario" onClick={estado.conectar} disabled={estado.conectando}>
+        {estado.conectando ? 'Esperando o navegador…' : 'Conectar com o Spotify'}
+      </button>
+    </section>
   );
 }
 
@@ -94,25 +124,29 @@ function Player({ estado }) {
   const atual = estado.estado;
   const item = atual?.item;
   const tocando = !!atual?.tocando;
-  const progresso = item?.duracaoMs ? Math.min(1, (item.progressoMs ?? 0) / item.duracaoMs) : 0;
+  const [r, g, b] = estado.corCapa ?? [155, 203, 255];
+  const brilho = { '--brilho': `${r} ${g} ${b}` };
 
   return (
-    <div className="musica-player">
-      <section className="musica-agora">
-        <div className="musica-capa">
-          {item?.capa && /^(https:\/\/|data:image\/)/.test(item.capa) ? (
-            <img src={item.capa} alt="" draggable="false" />
-          ) : (
-            <IconeMusica tamanho={34} strokeWidth="1.5" />
-          )}
-        </div>
-        <div className="musica-info">
+    <section className={tocando ? 'musica-card musica-player tocando' : 'musica-card musica-player'} style={brilho}>
+      <div className="musica-capa">
+        {capaValida(item?.capa) ? (
+          <img src={item.capa} alt="" draggable="false" />
+        ) : (
+          <IconeMusica tamanho={38} strokeWidth="1.5" />
+        )}
+      </div>
+
+      <div className="musica-info">
+        <div className="musica-titulos">
           <strong title={item?.titulo}>{item?.titulo ?? 'Nada tocando'}</strong>
           <span title={item?.artista}>{item ? item.artista : 'Busque algo ao lado ou dê play'}</span>
-          <div className="musica-progresso" aria-hidden="true">
-            <span style={{ transform: `scaleX(${progresso})` }} />
-          </div>
-          <div className="musica-controles">
+        </div>
+
+        <BarraProgresso estado={atual} aoBuscar={estado.posicao} desabilitado={!item} />
+
+        <div className="musica-controles">
+          <div className="musica-botoes">
             <button onClick={estado.anterior} disabled={estado.ocupado === 'anterior'} aria-label="Anterior" title="Anterior">
               <IconeAnterior tamanho={16} />
             </button>
@@ -128,16 +162,35 @@ function Player({ estado }) {
             <button onClick={estado.proxima} disabled={estado.ocupado === 'proxima'} aria-label="Próxima" title="Próxima">
               <IconeProxima tamanho={16} />
             </button>
-            <ControleVolume
-              valor={atual?.volume ?? null}
-              desabilitado={atual?.volume === null || atual?.volume === undefined}
-              aoMudar={estado.volume}
-              rotulo="Volume do Spotify"
-            />
           </div>
+          <VolumeWindows estado={estado} />
         </div>
-      </section>
-      <Busca estado={estado} />
+      </div>
+    </section>
+  );
+}
+
+// volume geral do Windows (o mesmo da barra de tarefas), não o interno do Spotify
+function VolumeWindows({ estado }) {
+  const { volume, erroVolume } = estado;
+  const mudo = !!volume?.mudo;
+  return (
+    <div className={mudo ? 'musica-volume mudo' : 'musica-volume'} title={erroVolume ?? 'Volume do Windows'}>
+      <button
+        className="botao-mudo"
+        onClick={() => estado.mudarVolume({ mudo: !mudo })}
+        disabled={!volume}
+        aria-pressed={mudo}
+        aria-label={mudo ? 'Tirar do mudo' : 'Mutar'}
+      >
+        {mudo ? <IconeMudo tamanho={16} strokeWidth="2" /> : <IconeVolume tamanho={16} strokeWidth="2" />}
+      </button>
+      <ControleVolume
+        valor={volume?.nivel}
+        desabilitado={!volume}
+        aoMudar={(nivel) => estado.mudarVolume({ nivel })}
+        rotulo="Volume do Windows"
+      />
     </div>
   );
 }
@@ -149,13 +202,16 @@ function Busca({ estado }) {
 
   return (
     <form
-      className="musica-busca"
+      className="musica-card musica-busca"
       onSubmit={(e) => {
         e.preventDefault();
         if (pronto) estado.tocar(termo.trim(), tipo);
       }}
     >
-      <h3 className="sistema-titulo">Tocar</h3>
+      <div className="aparelho-cabecalho">
+        <strong>Tocar</strong>
+        <span>Busca no Spotify</span>
+      </div>
       <div className="segmentado" role="group" aria-label="Tipo de busca">
         {TIPOS.map((t) => (
           <button
@@ -174,12 +230,13 @@ function Busca({ estado }) {
         <input
           value={termo}
           onChange={(e) => setTermo(e.target.value)}
-          placeholder={tipo === 'playlist' ? 'Nome da playlist…' : 'Buscar no Spotify…'}
+          placeholder={tipo === 'playlist' ? 'Nome da playlist…' : 'O que você quer ouvir?'}
           maxLength={200}
           aria-label="Buscar no Spotify"
         />
       </span>
-      <button className="botao botao-primario botao-pequeno" disabled={!pronto}>
+      <button className="botao-energia" disabled={!pronto}>
+        <IconePlay tamanho={13} />
         {estado.ocupado === 'tocar' ? 'Procurando…' : 'Tocar'}
       </button>
     </form>

@@ -9,6 +9,7 @@ import '../styles/notch.css';
 import '../styles/painel.css';
 import '../styles/casa.css';
 import '../styles/sistema.css';
+import '../styles/musica.css';
 import './demo.css';
 import Demo from './Demo';
 

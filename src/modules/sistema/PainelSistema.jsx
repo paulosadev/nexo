@@ -1,92 +1,74 @@
 import { useEffect, useState } from 'react';
 import ControleVolume from '../../core/ControleVolume';
-import {
-  IconeApp,
-  IconeBusca,
-  IconeCadeado,
-  IconeCamera,
-  IconeEditar,
-  IconeGlobo,
-  IconeMudo,
-  IconeVolume,
-} from '../../core/icones';
+import IconeAtalho from '../../core/IconeAtalho';
+import { IconeBusca, IconeCadeado, IconeCamera, IconeEditar, IconeMudo, IconeVolume } from '../../core/icones';
 import { horaEData } from './useSistema';
 
-// Três colunas: sites e pesquisa · programas · controles do Windows
+// Mesmo desenho da Casa: cabeçalho, grade de cards (atalhos com o ícone
+// original) e uma faixa separada com volume, bloquear e print.
 export default function PainelSistema({ estado }) {
-  const { lista, ocupado, aviso } = estado;
+  const { lista, icones, ocupado, aviso } = estado;
   const erros = lista?.erros ?? [];
+  const atalhos = [
+    ...(lista?.sites ?? []).map((s) => ({ ...s, tipo: 'site', abrir: () => estado.abrirSite(s.id) })),
+    ...(lista?.apps ?? []).map((a) => ({ ...a, tipo: 'app', abrir: () => estado.abrirApp(a.id) })),
+  ];
+
+  let status = null;
+  if (aviso) status = <p className={`sistema-status aviso-${aviso.tipo}`}>{aviso.texto}</p>;
+  else if (erros.length)
+    status = (
+      <p className="sistema-status aviso-erro" title={erros.join('\n')}>
+        {erros.length} item{erros.length === 1 ? '' : 's'} ignorado{erros.length === 1 ? '' : 's'} no sistema.json
+      </p>
+    );
 
   return (
     <div className="painel-modulo painel-sistema">
-      <div className="sistema-colunas">
-        <section className="sistema-coluna">
-          <h3 className="sistema-titulo">Sites</h3>
-          <Pesquisa estado={estado} />
-          <div className="atalhos">
-            {lista?.sites.map((s) => (
-              <button
-                key={s.id}
-                className="atalho"
-                disabled={ocupado === `site:${s.id}`}
-                onClick={() => estado.abrirSite(s.id)}
-                title={`Abrir ${s.nome} no Chrome`}
-              >
-                <IconeGlobo tamanho={14} />
-                <span>{s.nome}</span>
-              </button>
-            ))}
-            {lista && !lista.sites.length && <p className="vazio">Nenhum site liberado.</p>}
-          </div>
-        </section>
-
-        <section className="sistema-coluna">
-          <h3 className="sistema-titulo">Programas</h3>
-          <div className="atalhos uma-coluna">
-            {lista?.apps.map((a) => (
-              <button
-                key={a.id}
-                className="atalho"
-                disabled={ocupado === `app:${a.id}`}
-                onClick={() => estado.abrirApp(a.id)}
-                title={`Abrir ${a.nome}`}
-              >
-                <IconeApp tamanho={14} />
-                <span>{a.nome}</span>
-              </button>
-            ))}
-            {lista && !lista.apps.length && <p className="vazio">Nenhum programa liberado.</p>}
-          </div>
-        </section>
-
-        <section className="sistema-coluna sistema-controles">
-          <h3 className="sistema-titulo">Windows</h3>
-          <Volume estado={estado} />
-          <div className="sistema-botoes">
-            <button className="atalho" onClick={estado.bloquear} disabled={ocupado === 'bloquear'}>
-              <IconeCadeado tamanho={14} />
-              <span>Bloquear tela</span>
-            </button>
-            <button className="atalho" onClick={estado.print} disabled={ocupado === 'print'}>
-              <IconeCamera tamanho={14} />
-              <span>Tirar print</span>
-            </button>
-          </div>
+      <header className="casa-topo">
+        <div className="casa-titulo">
+          <h2>Sistema</h2>
           <Relogio />
-        </section>
-      </div>
+        </div>
+        <div className="sistema-topo-direita" role="status">
+          {status}
+          <Pesquisa estado={estado} />
+        </div>
+      </header>
 
-      <footer className="painel-rodape">
-        <span className={aviso ? `sistema-aviso aviso-${aviso.tipo}` : 'sistema-aviso'} role="status">
-          {aviso?.texto ??
-            (erros.length
-              ? `${erros.length} item${erros.length === 1 ? '' : 's'} ignorado${erros.length === 1 ? '' : 's'} no sistema.json: ${erros[0]}`
-              : 'Só abre o que está na lista liberada.')}
-        </span>
-        <button className="link" onClick={estado.editarLista} title={lista?.arquivo}>
-          <IconeEditar tamanho={12} /> Editar lista
-        </button>
-      </footer>
+      <main className="casa-conteudo sistema-conteudo">
+        <div className="sistema-grade">
+          {atalhos.map((a) => (
+            <button
+              key={`${a.tipo}:${a.id}`}
+              className={ocupado === `${a.tipo}:${a.id}` ? 'atalho ocupado' : 'atalho'}
+              disabled={ocupado === `${a.tipo}:${a.id}`}
+              onClick={a.abrir}
+              title={a.tipo === 'site' ? `Abrir ${a.nome} no Chrome` : `Abrir ${a.nome}`}
+            >
+              <IconeAtalho nome={a.nome} icone={icones[a.tipo][a.id]} tamanho={28} />
+              <span>{a.nome}</span>
+            </button>
+          ))}
+          {lista && !atalhos.length && <p className="vazio">Nada liberado no sistema.json.</p>}
+        </div>
+
+        <div className="sistema-faixa">
+          <Volume estado={estado} />
+          <button className="controle" onClick={estado.bloquear} disabled={ocupado === 'bloquear'}>
+            <IconeCadeado tamanho={17} strokeWidth="2" />
+            Bloquear
+          </button>
+          <button className="controle" onClick={estado.print} disabled={ocupado === 'print'}>
+            <IconeCamera tamanho={17} strokeWidth="2" />
+            Print
+          </button>
+          <button className="controle controle-discreto" onClick={estado.editarLista} title={lista?.arquivo}>
+            <IconeEditar tamanho={16} strokeWidth="2" />
+            Editar lista
+          </button>
+        </div>
+      </main>
     </div>
   );
 }
@@ -114,14 +96,12 @@ function Pesquisa({ estado }) {
           aria-label="Termo da pesquisa"
         />
       </span>
-      <div className="pesquisa-onde">
-        <button type="button" disabled={!pronto} onClick={() => ir('youtube')}>
-          YouTube
-        </button>
-        <button type="submit" disabled={!pronto}>
-          Google
-        </button>
-      </div>
+      <button type="button" disabled={!pronto} onClick={() => ir('youtube')}>
+        YouTube
+      </button>
+      <button type="submit" disabled={!pronto}>
+        Google
+      </button>
     </form>
   );
 }
@@ -130,9 +110,8 @@ function Volume({ estado }) {
   const { volume, erroVolume } = estado;
   if (erroVolume && !volume) {
     return (
-      <div className="sistema-volume indisponivel">
-        <span>Volume indisponível</span>
-        <small title={erroVolume}>{erroVolume}</small>
+      <div className="controle controle-volume-card indisponivel">
+        <span title={erroVolume}>Volume indisponível</span>
         <button className="link" onClick={estado.tentarVolume}>
           Tentar de novo
         </button>
@@ -141,16 +120,16 @@ function Volume({ estado }) {
   }
   const mudo = !!volume?.mudo;
   return (
-    <div className={mudo ? 'sistema-volume mudo' : 'sistema-volume'}>
+    <div className={mudo ? 'controle controle-volume-card mudo' : 'controle controle-volume-card'}>
       <button
-        className="botao-quadrado"
+        className="botao-mudo"
         onClick={() => estado.mudarVolume({ mudo: !mudo })}
         disabled={!volume}
         aria-pressed={mudo}
         aria-label={mudo ? 'Tirar do mudo' : 'Mutar'}
         title={mudo ? 'Tirar do mudo' : 'Mutar'}
       >
-        {mudo ? <IconeMudo tamanho={15} /> : <IconeVolume tamanho={15} />}
+        {mudo ? <IconeMudo tamanho={17} strokeWidth="2" /> : <IconeVolume tamanho={17} strokeWidth="2" />}
       </button>
       <ControleVolume valor={volume?.nivel} desabilitado={!volume} aoMudar={(nivel) => estado.mudarVolume({ nivel })} />
     </div>
@@ -165,9 +144,8 @@ function Relogio() {
   }, []);
   const { hora, data } = horaEData(agora);
   return (
-    <p className="sistema-relogio">
-      <strong>{hora.replace('h', ':')}</strong>
-      <span>{data}</span>
+    <p>
+      {hora.replace('h', ':')} · {data.replace(/ de \d{4}$/, '')}
     </p>
   );
 }

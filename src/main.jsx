@@ -6,6 +6,7 @@ import './styles/notch.css';
 import './styles/painel.css';
 import './styles/casa.css';
 import './styles/sistema.css';
+import './styles/musica.css';
 import App from './App';
 
 createRoot(document.getElementById('root')).render(<App />);

@@ -36,6 +36,8 @@ contextBridge.exposeInMainWorld('nexo', {
   // Sistema: a interface só manda ids da lista liberada; caminhos e URLs ficam no processo principal
   sistema: {
     lista: () => ipcRenderer.invoke('sistema:lista'),
+    icones: () => ipcRenderer.invoke('sistema:icones'),
+    aoMudarIcone: (callback) => ouvir('sistema:icone', callback),
     abrirSite: (id) => ipcRenderer.invoke('sistema:abrir-site', id),
     abrirApp: (id) => ipcRenderer.invoke('sistema:abrir-app', id),
     pesquisar: (onde, termo) => ipcRenderer.invoke('sistema:pesquisar', onde, termo),
@@ -67,5 +69,7 @@ contextBridge.exposeInMainWorld('nexo', {
     proxima: () => ipcRenderer.invoke('musica:proxima'),
     anterior: () => ipcRenderer.invoke('musica:anterior'),
     volume: (nivel) => ipcRenderer.invoke('musica:volume', nivel),
+    posicao: (ms) => ipcRenderer.invoke('musica:posicao', ms),
+    corDaCapa: (url) => ipcRenderer.invoke('musica:cor-da-capa', url),
   },
 });

@@ -4,7 +4,7 @@ import { dataLocalISO } from '../modules/foco/lib/data';
 
 const nada = () => {};
 
-// ?cena=fechada | casa | foco | musica | sistema
+// ?cena=fechada | fechada-musica | fechada-ambos | fechada-pausado | casa | foco | musica | sistema
 const cena = new URLSearchParams(location.search).get('cena') ?? 'fechada';
 
 function daquiA(dias) {
@@ -104,15 +104,22 @@ const CAPA = `data:image/svg+xml,${encodeURIComponent(
     '<path d="M0 92 C30 70 50 104 80 84 S110 74 120 80 V120 H0Z" fill="#163049"/></svg>',
 )}`;
 
+// cores fictícias para a letra dos ícones (as capturas não usam ícones reais de terceiros)
+const icone = (cor) => ({ img: null, cor });
+
 const musica = {
   situacao: { configurado: true, conectado: true },
   conectado: true,
   estado: {
     tocando: true,
     dispositivo: 'Este PC',
-    volume: 62,
-    item: { titulo: 'Maré Mansa', artista: 'Trio Fictício', capa: CAPA, duracaoMs: 214000, progressoMs: 81000 },
+    lidoEm: Date.now(),
+    item: { titulo: 'Maré Mansa ao Entardecer', artista: 'Trio Fictício', capa: CAPA, duracaoMs: 214000, progressoMs: 83000 },
   },
+  corCapa: [74, 128, 180],
+  recemPausado: false,
+  volume: { nivel: 62, mudo: false },
+  erroVolume: null,
   erro: null,
   ocupado: null,
   tocar: nada,
@@ -120,7 +127,8 @@ const musica = {
   pausar: nada,
   proxima: nada,
   anterior: nada,
-  volume: nada,
+  posicao: nada,
+  mudarVolume: nada,
   salvarClientId: nada,
   conectar: nada,
   desconectar: nada,
@@ -145,6 +153,23 @@ const sistema = {
     ],
     erros: [],
   },
+  icones: {
+    site: {
+      youtube: icone('#c4302b'),
+      netflix: icone('#b1060f'),
+      gmail: icone('#c5221f'),
+      agenda: icone('#1a73e8'),
+      focoaprova: icone('#2b4a6b'),
+      github: icone('#3d444d'),
+    },
+    app: {
+      vscode: icone('#0065a9'),
+      whatsapp: icone('#1da851'),
+      spotify: icone('#1aa34a'),
+      explorador: icone('#c99a2e'),
+      calculadora: icone('#0067c0'),
+    },
+  },
   volume: { nivel: 40, mudo: false },
   erroVolume: null,
   aviso: null,
@@ -159,7 +184,20 @@ const sistema = {
   tentarVolume: nada,
 };
 
+// pílula fechada: fechada (só timer) | fechada-musica | fechada-ambos | fechada-pausado
+const FECHADAS = {
+  fechada: { foco, musica: { ...musica, conectado: false } },
+  'fechada-musica': { foco: { ...foco, session: null }, musica },
+  'fechada-ambos': { foco, musica },
+  'fechada-pausado': {
+    foco: { ...foco, session: null },
+    musica: { ...musica, estado: { ...musica.estado, tocando: false }, recemPausado: true },
+  },
+};
+
 export default function Demo() {
-  const janela = { expandida: cena !== 'fechada', modulo: cena === 'fechada' ? 'foco' : cena };
-  return <Notch modulos={MODULOS} estados={{ foco, casa, musica, sistema }} janela={janela} />;
+  const fechada = FECHADAS[cena];
+  const janela = { expandida: !fechada, modulo: fechada ? 'foco' : cena };
+  const estados = { foco, casa, musica, sistema, ...fechada };
+  return <Notch modulos={MODULOS} estados={estados} janela={janela} />;
 }

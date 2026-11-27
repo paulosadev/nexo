@@ -10,6 +10,9 @@ app.on('window-all-closed', () => {}); // fecha cada janela de captura sem encer
 const BASE = process.env.NEXO_DEMO_URL || 'http://127.0.0.1:5174/demo.html';
 const CENAS = [
   { cena: 'fechada', arquivo: 'pilula-fechada.png', largura: 420, altura: 72 },
+  { cena: 'fechada-musica', arquivo: 'pilula-musica.png', largura: 420, altura: 72 },
+  { cena: 'fechada-ambos', arquivo: 'pilula-musica-pomodoro.png', largura: 420, altura: 72 },
+  { cena: 'fechada-pausado', arquivo: 'pilula-musica-pausada.png', largura: 420, altura: 72 },
   { cena: 'casa', arquivo: 'casa-aberta.png', largura: 860, altura: 410 },
   { cena: 'foco', arquivo: 'foco-aberto.png', largura: 860, altura: 410 },
   { cena: 'musica', arquivo: 'musica-aberta.png', largura: 860, altura: 410 },

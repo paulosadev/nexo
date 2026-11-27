@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import { IconeMenu, IconeSeta, LogoNexo } from './icones';
 
 const api = () => window.nexo?.janela;
@@ -52,6 +52,13 @@ export default function Notch({ modulos, estados, janela }) {
   const ativo = modulos.find((m) => m.id === exibido) ?? modulos[0];
   const Painel = ativo.Painel;
 
+  // indicadores da pílula fechada (timer, música...). Com mais de um, ficam lado
+  // a lado com um divisor fino e os que têm versão compacta usam essa versão.
+  const indicadores = modulos.filter(
+    (m) => m.Indicador && (m.indicadorAtivo ? m.indicadorAtivo(estados[m.id]) : true),
+  );
+  const compacto = indicadores.length > 1;
+
   const menu = (e) => {
     e?.preventDefault();
     api()?.menu();
@@ -77,7 +84,12 @@ export default function Notch({ modulos, estados, janela }) {
             <span className="marca-nome">Nexo</span>
             {/* timer e outros indicadores dos módulos, só com a pílula fechada */}
             <span className="indicadores" aria-hidden={expandida}>
-              {modulos.map((m) => m.Indicador && <m.Indicador key={m.id} estado={estados[m.id]} />)}
+              {indicadores.map((m, i) => (
+                <Fragment key={m.id}>
+                  {i > 0 && <span className="indicador-divisor" />}
+                  <m.Indicador estado={estados[m.id]} compacto={compacto} />
+                </Fragment>
+              ))}
             </span>
             <IconeSeta tamanho={10} className="seta-abrir" />
           </button>

@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { registrarAcao } from '../../core/acoes';
+import { useVolumeWindows } from '../../core/useVolumeWindows';
 
 // Acesso pela ponte do Electron. Tudo resolve { ok, dados?, erro? } e nunca lança.
 const ponte = () => window.nexo?.sistema;
 const semPonte = { ok: false, erro: 'Sistema indisponível' };
 const chamar = (fn) => (ponte() ? fn(ponte()) : Promise.resolve(semPonte));
 
-const ATUALIZAR_VOLUME_MS = 3000;
 const AVISO_SOME_MS = 5000;
 
 const DIAS = ['domingo', 'segunda-feira', 'terça-feira', 'quarta-feira', 'quinta-feira', 'sexta-feira', 'sábado'];
@@ -26,8 +26,8 @@ export function horaEData(agora = new Date()) {
 
 export function useSistema({ painelAberto }) {
   const [lista, setLista] = useState(null); // { sites, apps, pesquisas, erros, arquivo }
-  const [volume, setVolume] = useState(null); // { nivel, mudo }
-  const [erroVolume, setErroVolume] = useState(null);
+  const [icones, setIcones] = useState({ site: {}, app: {} }); // { [tipo]: { [id]: { img, cor } } }
+  const vol = useVolumeWindows(painelAberto);
   const [aviso, setAviso] = useState(null); // { tipo: 'ok' | 'erro', texto }
   const [ocupado, setOcupado] = useState(null); // id do botão em andamento
   const timerAviso = useRef(null);
@@ -44,28 +44,24 @@ export function useSistema({ painelAberto }) {
     if (r.ok) setLista(r.dados);
   }, []);
 
-  const carregarVolume = useCallback(async () => {
-    const r = await chamar((p) => p.volume());
-    if (r.ok) {
-      setVolume(r.dados);
-      setErroVolume(null);
-    } else {
-      setErroVolume(r.erro);
-    }
-  }, []);
-
   // a lista é lida ao abrir o Nexo (para o assistente) e de novo a cada abertura do painel
   useEffect(() => {
     carregarLista();
   }, [carregarLista]);
 
   useEffect(() => {
-    if (!painelAberto) return undefined;
-    carregarLista();
-    carregarVolume();
-    const id = setInterval(carregarVolume, ATUALIZAR_VOLUME_MS);
-    return () => clearInterval(id);
-  }, [painelAberto, carregarLista, carregarVolume]);
+    if (painelAberto) carregarLista();
+  }, [painelAberto, carregarLista]);
+
+  // ícones originais: o cache chega na hora; os que forem baixados chegam por evento
+  const assinaturaLista = lista ? JSON.stringify([lista.sites.map((s) => s.id), lista.apps.map((a) => a.id)]) : '';
+  useEffect(() => {
+    if (!assinaturaLista) return undefined;
+    chamar((p) => p.icones()).then((r) => r.ok && setIcones(r.dados));
+    return window.nexo?.sistema?.aoMudarIcone?.(({ tipo, id, img, cor }) =>
+      setIcones((atual) => ({ ...atual, [tipo]: { ...atual[tipo], [id]: { img, cor } } })),
+    );
+  }, [assinaturaLista]);
 
   // roda uma ação marcando o botão como ocupado e mostrando o resultado
   const executar = useCallback(
@@ -100,16 +96,7 @@ export function useSistema({ painelAberto }) {
   );
   const editarLista = useCallback(() => executar('editar', () => chamar((p) => p.editarLista())), [executar]);
 
-  const mudarVolume = useCallback(async (pedido) => {
-    const r = await chamar((p) => p.mudarVolume(pedido));
-    if (r.ok) {
-      setVolume(r.dados);
-      setErroVolume(null);
-    } else {
-      setErroVolume(r.erro);
-    }
-    return r;
-  }, []);
+  const mudarVolume = vol.mudar;
 
   // ações para o assistente e as Rotinas. Os enums vêm da lista liberada, então
   // registra de novo quando ela muda.
@@ -183,8 +170,9 @@ export function useSistema({ painelAberto }) {
 
   return {
     lista,
-    volume,
-    erroVolume,
+    icones,
+    volume: vol.volume,
+    erroVolume: vol.erro,
     aviso,
     ocupado,
     abrirSite,
@@ -194,6 +182,6 @@ export function useSistema({ painelAberto }) {
     print,
     editarLista,
     mudarVolume,
-    tentarVolume: () => window.nexo?.assistente?.reconectar().then(carregarVolume),
+    tentarVolume: vol.tentarDeNovo,
   };
 }

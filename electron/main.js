@@ -9,6 +9,7 @@ const {
   Tray,
   Menu,
   nativeImage,
+  net,
   Notification,
   safeStorage,
   shell,
@@ -20,6 +21,7 @@ const { Sistema } = require('./sistema');
 const { ID } = require('./sistema-lista');
 const { Musica } = require('./musica');
 const { Preferencias } = require('./preferencias');
+const { Icones } = require('./icones');
 
 // A janela tem SEMPRE o tamanho do maior painel e fica colada no topo (y da
 // área útil do monitor principal), centralizada. Recolhida, só a barra recebe
@@ -129,6 +131,33 @@ const ONDE_PESQUISA = new Set(['youtube', 'google']);
 const comoInteiro = (v, min, max) => (Number.isInteger(v) && v >= min && v <= max ? v : null);
 
 ipcMain.handle('sistema:lista', () => sistema.resumo());
+
+// ícones originais: devolve o cache na hora e atualiza em segundo plano,
+// avisando a interface item a item (evento sistema:icone)
+const icones = new Icones({
+  pasta: path.join(PASTA_NEXO, 'icones'),
+  iconeDeExe: async (exe) => {
+    const img = await app.getFileIcon(exe, { size: 'large' });
+    return img.isEmpty() ? null : img.toDataURL();
+  },
+});
+ipcMain.handle('sistema:icones', () => {
+  const lista = sistema.lista();
+  const mapa = { site: {}, app: {} };
+  const grupos = [['site', lista.sites], ['app', lista.apps]];
+  for (const [tipo, itens] of grupos) {
+    for (const item of itens) {
+      mapa[tipo][item.id] = icones.doCache(tipo, item);
+      if (icones.precisaAtualizar(tipo, item)) {
+        icones
+          .atualizar(tipo, item)
+          .then((r) => enviar('sistema:icone', { tipo, id: item.id, ...r }))
+          .catch(() => {});
+      }
+    }
+  }
+  return { ok: true, dados: mapa };
+});
 ipcMain.handle('sistema:abrir-site', (_e, id) => (ID.test(String(id)) ? sistema.abrirSite(id) : { ok: false, erro: 'Pedido inválido' }));
 ipcMain.handle('sistema:abrir-app', (_e, id) => (ID.test(String(id)) ? sistema.abrirApp(id) : { ok: false, erro: 'Pedido inválido' }));
 ipcMain.handle('sistema:pesquisar', (_e, onde, termo) =>
@@ -214,6 +243,37 @@ ipcMain.handle('musica:continuar', () => naMusica(() => musica.continuar()));
 ipcMain.handle('musica:pausar', () => naMusica(() => musica.pausar()));
 ipcMain.handle('musica:proxima', () => naMusica(() => musica.proxima()));
 ipcMain.handle('musica:anterior', () => naMusica(() => musica.anterior()));
+ipcMain.handle('musica:posicao', (_e, ms) =>
+  comoInteiro(ms, 0, 24 * 3600 * 1000) === null ? { ok: false, erro: 'Pedido inválido' } : naMusica(() => musica.posicao(ms)),
+);
+
+// cor média da capa (para o brilho do card). Só imagens do CDN do Spotify.
+const coresDeCapa = new Map();
+ipcMain.handle('musica:cor-da-capa', async (_e, url) => {
+  if (typeof url !== 'string' || !/^https:\/\/i\.scdn\.co\/image\/[A-Za-z0-9]+$/.test(url)) return { ok: false, erro: 'Pedido inválido' };
+  if (coresDeCapa.has(url)) return { ok: true, dados: coresDeCapa.get(url) };
+  try {
+    const r = await net.fetch(url, { signal: AbortSignal.timeout(8000) });
+    const img = nativeImage.createFromBuffer(Buffer.from(await r.arrayBuffer())).resize({ width: 12, height: 12, quality: 'good' });
+    const px = img.toBitmap(); // BGRA
+    let [rr, gg, bb, n] = [0, 0, 0, 0];
+    for (let i = 0; i < px.length; i += 4) {
+      const [b, g, r2] = [px[i], px[i + 1], px[i + 2]];
+      const max = Math.max(r2, g, b);
+      const peso = 0.25 + (max - Math.min(r2, g, b)) / 255; // valoriza pixels com cor
+      rr += r2 * peso;
+      gg += g * peso;
+      bb += b * peso;
+      n += peso;
+    }
+    const cor = n ? [rr / n, gg / n, bb / n].map(Math.round) : null;
+    if (coresDeCapa.size > 50) coresDeCapa.clear();
+    coresDeCapa.set(url, cor);
+    return { ok: true, dados: cor };
+  } catch (e) {
+    return { ok: false, erro: e.message };
+  }
+});
 ipcMain.handle('musica:volume', (_e, nivel) =>
   comoInteiro(nivel, 0, 100) === null ? { ok: false, erro: 'Pedido inválido' } : naMusica(() => musica.volume(nivel)),
 );

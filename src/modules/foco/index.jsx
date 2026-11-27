@@ -42,12 +42,15 @@ function usarEstado({ painelAberto }) {
 }
 
 // timer na barra fechada, só quando o Pomodoro está em andamento
+function indicadorAtivo({ session, pomodoro }) {
+  if (!session) return false;
+  const { modo, rodando, restante, config } = pomodoro;
+  return rodando || restante < config.focoMin * 60 || modo !== 'foco';
+}
+
 function Indicador({ estado }) {
-  const { session, pomodoro } = estado;
-  if (!session) return null;
-  const { modo, rodando, segundos, restante, config } = pomodoro;
-  const emAndamento = rodando || restante < config.focoMin * 60 || modo !== 'foco';
-  if (!emAndamento) return null;
+  if (!indicadorAtivo(estado)) return null;
+  const { modo, rodando, segundos } = estado.pomodoro;
   const tipo = !rodando ? 'parado' : modo === 'foco' ? 'foco' : 'pausa';
   return <span className={`indicador-timer timer-${tipo}`}>{formatarTimer(segundos)}</span>;
 }
@@ -70,6 +73,7 @@ export default {
   Icone: IconeFoco,
   usarEstado,
   Indicador,
+  indicadorAtivo,
   Progresso,
   Painel: PainelFoco,
 };
