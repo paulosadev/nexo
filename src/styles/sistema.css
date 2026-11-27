@@ -180,73 +180,92 @@
   line-height: 1;
 }
 
-/* ---------- painel Sistema ---------- */
-.painel-sistema .pesquisa {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.painel-sistema .pesquisa-campo {
-  width: 220px;
-}
-
-.painel-sistema .pesquisa > button {
-  height: 32px;
-  padding: 0 11px;
-  border: 1px solid var(--card-borda);
-  border-radius: 10px;
-  background: var(--tecla2);
-  color: var(--texto3);
-  font-size: 12px;
-  font-weight: 600;
-  transition: background 0.15s, color 0.15s, border-color 0.15s;
-}
-
-.painel-sistema .pesquisa > button:hover:not(:disabled) {
-  border-color: rgba(155, 203, 255, 0.45);
-  color: var(--destaque);
-}
-
-.painel-sistema .pesquisa > button:disabled {
-  opacity: 0.45;
-  cursor: default;
-}
-
+/* ---------- painel Sistema (direção B: launcher + card de Controles) ---------- */
 .sistema-conteudo {
+  flex-direction: row;
   gap: 12px;
 }
 
-/* grade de atalhos: cards iguais, ícone original em cima e o nome embaixo */
-.sistema-grade {
-  flex: 1;
-  min-height: 0;
+/* pesquisa em pílula com a escolha YouTube/Google dentro */
+.busca-sistema {
+  width: 360px;
+  padding-right: 4px;
+}
+
+.busca-sistema:focus-within {
+  width: 400px;
+}
+
+.busca-onde {
+  display: flex;
+  gap: 2px;
+}
+
+.busca-onde button {
+  height: 24px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--texto2);
+  font-size: 11.5px;
+  font-weight: 600;
+  transition: background 0.15s, color 0.15s;
+}
+
+.busca-onde button:hover {
+  color: var(--texto);
+}
+
+.busca-onde button.ativo {
+  background: var(--tecla-ativa);
+  color: var(--destaque);
+}
+
+/* launcher: cards iguais com o ícone original grande no centro */
+.launcher {
+  flex: 3;
+  min-width: 0;
   display: grid;
   grid-template-columns: repeat(6, minmax(0, 1fr));
-  grid-auto-rows: minmax(74px, 1fr);
+  grid-auto-rows: calc((100% - 10px) / 2);
   gap: 10px;
   overflow-y: auto;
 }
 
+.launcher::-webkit-scrollbar {
+  width: 0;
+}
+
 .atalho {
+  position: relative;
   min-width: 0;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 9px;
-  padding: 10px 8px;
-  border-radius: 16px;
+  gap: 10px;
+  padding: 10px 6px;
+  border-radius: 18px;
   border: 1px solid var(--card-borda);
   background: var(--card);
-  color: var(--texto);
+  color: var(--texto3);
   font-size: 12.5px;
   font-weight: 600;
-  transition: background 0.2s, border-color 0.2s, scale 0.12s;
+  transition: background 0.2s, border-color 0.2s, color 0.2s, scale 0.12s;
 }
 
-/* nome em até duas linhas ("Explorador de Arquivos" cabe inteiro) */
-.atalho span:last-child {
+.atalho-icone {
+  display: grid;
+  place-items: center;
+  transition: transform 0.35s var(--mola, var(--curva));
+}
+
+.atalho-icone .icone-atalho {
+  filter: drop-shadow(0 8px 12px rgba(0, 0, 0, 0.55));
+}
+
+.atalho-nome {
   max-width: 100%;
   display: -webkit-box;
   -webkit-box-orient: vertical;
@@ -254,16 +273,17 @@
   overflow: hidden;
   text-align: center;
   line-height: 1.2;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word; /* só quebra entre palavras ("FocoAprova" inteiro) */
 }
 
 .atalho:hover:not(:disabled) {
-  background: linear-gradient(180deg, rgba(155, 203, 255, 0.1), rgba(155, 203, 255, 0.02));
+  background: linear-gradient(180deg, rgba(155, 203, 255, 0.13), rgba(155, 203, 255, 0.03));
   border-color: rgba(155, 203, 255, 0.28);
+  color: var(--texto);
 }
 
-.atalho:active:not(:disabled) {
-  scale: 0.96;
+.atalho:hover:not(:disabled) .atalho-icone {
+  transform: translateY(-3px) scale(1.06);
 }
 
 .atalho.ocupado {
@@ -271,75 +291,117 @@
   animation: aguardando 1s ease-in-out infinite;
 }
 
+.atalho-editar {
+  border-style: dashed;
+  border-color: rgba(255, 255, 255, 0.1);
+  background: transparent;
+  color: var(--fraco);
+}
+
+.atalho-mais {
+  width: 40px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+  font-size: 26px;
+  font-weight: 300;
+  line-height: 1;
+}
+
 .atalho:focus-visible,
-.controle:focus-visible,
-.botao-mudo:focus-visible,
-.painel-sistema .pesquisa > button:focus-visible {
+.controles-numero:focus-visible,
+.busca-onde button:focus-visible {
   outline: 2px solid var(--destaque);
   outline-offset: 1px;
 }
 
-/* faixa de controles do Windows */
-.sistema-faixa {
-  flex-shrink: 0;
-  display: grid;
-  grid-template-columns: 2.2fr 1fr 1fr 1fr;
-  gap: 10px;
-}
-
-.controle {
-  height: 48px;
+/* card de Controles: volume grande no miolo, Bloquear e Print no pé */
+.controles-card {
+  flex: 1;
   min-width: 0;
   display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  border-radius: 18px;
+  background: var(--card);
+  border: 1px solid var(--card-borda);
+}
+
+.controles-volume {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 9px;
-  padding: 0 12px;
-  border-radius: 14px;
-  border: 1px solid var(--card-borda);
-  background: var(--card);
-  color: var(--texto3);
-  font-size: 13px;
-  font-weight: 600;
-  white-space: nowrap;
-  transition: background 0.2s, border-color 0.2s, color 0.2s, scale 0.12s;
-}
-
-button.controle:hover:not(:disabled) {
-  border-color: rgba(155, 203, 255, 0.45);
-  color: var(--texto);
-}
-
-button.controle:active:not(:disabled) {
-  scale: 0.97;
-}
-
-button.controle:disabled {
-  cursor: progress;
-  animation: aguardando 1s ease-in-out infinite;
-}
-
-.controle svg {
-  flex-shrink: 0;
-  color: var(--destaque);
-}
-
-.controle-discreto {
-  color: var(--texto2);
-}
-
-.controle-discreto svg {
-  color: var(--texto2);
-}
-
-.controle-volume-card {
-  justify-content: flex-start;
   gap: 12px;
-  padding: 0 14px 0 8px;
 }
 
-.controle-volume-card.indisponivel {
-  justify-content: space-between;
-  padding: 0 14px;
+.controles-numero {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 2px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--texto);
+  font-family: var(--display);
+  font-size: 44px;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+  transition: background 0.15s, color 0.15s;
+}
+
+.controles-numero small {
+  font-size: 17px;
   color: var(--texto2);
+  letter-spacing: 0;
+}
+
+.controles-numero:hover:not(:disabled) {
+  background: var(--tecla);
+}
+
+.controles-card.mudo .controles-numero {
+  align-items: center;
+  gap: 8px;
+  color: var(--perigo);
+  font-size: 18px;
+}
+
+.controles-card.mudo .controles-numero small {
+  color: var(--perigo);
+  font-family: var(--display);
+}
+
+.controles-slider {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--texto2);
+}
+
+.controles-slider .controle-volume output {
+  display: none;
+}
+
+.controles-card.mudo .controle-volume input {
+  opacity: 0.4;
+}
+
+.controles-pe {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.controles-pe .botao-energia {
+  height: 40px;
+  gap: 7px;
+  font-size: 12.5px;
 }

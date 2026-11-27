@@ -21,6 +21,8 @@ const ESCOPOS = [
   'user-modify-playback-state',
   'user-read-currently-playing',
   'playlist-read-private',
+  'user-library-read', // Sua Biblioteca: curtidas, álbuns, podcasts e episódios salvos
+  'user-follow-read', // Sua Biblioteca: artistas que você segue
 ].join(' ');
 const CONTAS = 'https://accounts.spotify.com';
 const API = 'https://api.spotify.com/v1';
@@ -48,6 +50,12 @@ function normalizar(s) {
     .trim();
 }
 
+// a menor imagem com pelo menos 120px (listas e cards não precisam de 640px)
+function menorCapa(imagens) {
+  const l = (imagens ?? []).filter(Boolean);
+  return ([...l].sort((a, b) => (a.width ?? 0) - (b.width ?? 0)).find((im) => (im.width ?? 300) >= 120) ?? l[0])?.url ?? null;
+}
+
 class ErroSpotify extends Error {
   constructor(mensagem, { status = 0, motivo = null } = {}) {
     super(mensagem);
@@ -64,13 +72,14 @@ function paginaRetorno(titulo, texto) {
 }
 
 class Musica {
-  constructor({ pastaDados, cofre, abrirNavegador, abrirAppSpotify, fetch: f = globalThis.fetch, nomePc = os.hostname() }) {
+  constructor({ pastaDados, cofre, abrirNavegador, abrirAppSpotify, fetch: f = globalThis.fetch, nomePc = os.hostname(), mercado = 'BR' }) {
     this.pasta = pastaDados;
     this.cofre = cofre; // { disponivel(), cifrar(texto) -> Buffer, decifrar(Buffer) -> texto }
     this.abrirNavegador = abrirNavegador;
     this.abrirAppSpotify = abrirAppSpotify; // () => Promise<{ok, erro?}>
     this.fetch = f;
     this.nomePc = nomePc;
+    this.mercado = /^[A-Z]{2}$/.test(mercado) ? mercado : 'BR'; // país do Windows (top músicas do artista)
     this.tokens = undefined; // undefined = não lido ainda; null = desconectado
     this.renovando = null;
     this.servidorLogin = null;
@@ -129,7 +138,11 @@ class Musica {
 
   situacao() {
     const configurado = !!this.clientId();
-    return { configurado, conectado: configurado && !!this.lerTokens(), redirectUri: REDIRECT_URI };
+    const tokens = configurado ? this.lerTokens() : null;
+    // login antigo, feito antes de novos escopos: pede para reconectar (a biblioteca precisa)
+    const concedidos = new Set(String(tokens?.escopos ?? '').split(' ').filter(Boolean));
+    const faltando = tokens?.escopos === undefined ? [] : ESCOPOS.split(' ').filter((e) => !concedidos.has(e));
+    return { configurado, conectado: !!tokens, faltandoEscopos: faltando, redirectUri: REDIRECT_URI };
   }
 
   // ------------------------------------------------------------ login (PKCE)
@@ -211,7 +224,12 @@ class Musica {
       client_id: clientId,
       code_verifier: verificador,
     });
-    this.salvarTokens({ acesso: t.access_token, renovacao: t.refresh_token, expiraEm: Date.now() + t.expires_in * 1000 });
+    this.salvarTokens({
+      acesso: t.access_token,
+      renovacao: t.refresh_token,
+      expiraEm: Date.now() + t.expires_in * 1000,
+      escopos: t.scope ?? '',
+    });
   }
 
   // várias chamadas ao mesmo tempo esperam a MESMA renovação
@@ -223,7 +241,12 @@ class Musica {
         try {
           const t = await this.pedirToken({ grant_type: 'refresh_token', refresh_token: atual.renovacao, client_id: this.clientId() });
           // o Spotify pode girar o refresh token; se não mandar um novo, o antigo continua valendo
-          this.salvarTokens({ acesso: t.access_token, renovacao: t.refresh_token || atual.renovacao, expiraEm: Date.now() + t.expires_in * 1000 });
+          this.salvarTokens({
+            acesso: t.access_token,
+            renovacao: t.refresh_token || atual.renovacao,
+            expiraEm: Date.now() + t.expires_in * 1000,
+            escopos: t.scope ?? atual.escopos ?? '',
+          });
         } catch (e) {
           if (e.motivo === 'invalid_grant') {
             this.apagarTokens(); // acesso revogado ou expirado: login de novo
@@ -418,6 +441,100 @@ class Musica {
         progressoMs: r.progress_ms ?? null,
       },
     };
+  }
+
+  // ------------------------------------------------------------ fila e biblioteca
+  async fila() {
+    const r = await this.api('GET', '/me/player/queue');
+    const p = r?.queue?.[0];
+    if (!p) return { proxima: null };
+    return { proxima: { titulo: p.name, artista: (p.artists ?? []).map((a) => a.name).join(', ') || p.show?.name || '', capa: menorCapa(p.album?.images ?? p.images) } };
+  }
+
+  // Todas as páginas de um endpoint de biblioteca (com limite para não exagerar)
+  async todas(caminho, query = {}, chave = 'items', max = 500) {
+    const itens = [];
+    let proximo = { ...query, limit: 50, offset: 0 };
+    for (let i = 0; i < Math.ceil(max / 50); i++) {
+      const r = await this.api('GET', caminho, { query: proximo });
+      const bloco = chave === 'artists' ? r?.artists : r;
+      itens.push(...(bloco?.items ?? []).filter(Boolean));
+      if (!bloco?.next) break;
+      if (chave === 'artists') proximo = { ...query, limit: 50, after: bloco.cursors?.after };
+      else proximo = { ...proximo, offset: proximo.offset + 50 };
+    }
+    return itens;
+  }
+
+  // "Sua Biblioteca": a mesma mistura do app (curtidas, playlists, álbuns,
+  // artistas, podcasts e episódios salvos), com `em` = quando entrou na biblioteca
+  async biblioteca() {
+    const [eu, curtidas, playlists, albuns, artistas, podcasts, episodios] = await Promise.all([
+      this.api('GET', '/me').catch(() => null),
+      this.api('GET', '/me/tracks', { query: { limit: 1 } }),
+      this.todas('/me/playlists'),
+      this.todas('/me/albums'),
+      this.todas('/me/following', { type: 'artist' }, 'artists'),
+      this.todas('/me/shows'),
+      this.api('GET', '/me/episodes', { query: { limit: 1 } }).catch(() => null),
+    ]);
+    const agora = Date.now();
+    const quando = (iso, i) => (iso ? Date.parse(iso) : agora - (i + 1) * 3600 * 1000); // sem data: mantém a ordem da API
+    const itens = [];
+    itens.push({ tipo: 'curtidas', id: 'curtidas', nome: 'Músicas Curtidas', subtitulo: `Playlist • ${curtidas?.total ?? 0} músicas`, capa: null, fixo: true, em: agora });
+    if (episodios?.total) itens.push({ tipo: 'episodios', id: 'episodios', nome: 'Seus Episódios', subtitulo: `Episódios salvos • ${episodios.total}`, capa: null, fixo: true, em: agora - 1 });
+    playlists.forEach((p, i) =>
+      itens.push({ tipo: 'playlist', id: p.id, uri: p.uri, nome: p.name, subtitulo: `Playlist • ${p.owner?.display_name ?? ''}`, capa: menorCapa(p.images), em: quando(null, i) }),
+    );
+    albuns.forEach(({ album: a, added_at }, i) =>
+      a && itens.push({ tipo: 'album', id: a.id, uri: a.uri, nome: a.name, subtitulo: `Álbum • ${(a.artists ?? []).map((x) => x.name).join(', ')}`, capa: menorCapa(a.images), em: quando(added_at, i) }),
+    );
+    artistas.forEach((a, i) => itens.push({ tipo: 'artista', id: a.id, uri: a.uri, nome: a.name, subtitulo: 'Artista', capa: menorCapa(a.images), em: quando(null, i + playlists.length) }));
+    podcasts.forEach(({ show: sh, added_at }, i) =>
+      sh && itens.push({ tipo: 'podcast', id: sh.id, uri: sh.uri, nome: sh.name, subtitulo: `Podcast • ${sh.publisher ?? ''}`, capa: menorCapa(sh.images), em: quando(added_at, i) }),
+    );
+    return { usuario: eu?.id ?? null, itens, lidoEm: agora };
+  }
+
+  // faixas de um item da biblioteca (para escolher de onde começar)
+  async abrirItem(tipo, id) {
+    const faixa = (t, extra = {}) =>
+      t && { uri: t.uri, nome: t.name, artista: (t.artists ?? []).map((a) => a.name).join(', ') || t.show?.name || '', duracaoMs: t.duration_ms ?? null, capa: menorCapa(t.album?.images ?? t.images), ...extra };
+    if (tipo === 'curtidas') return { faixas: (await this.todas('/me/tracks', {}, 'items', 200)).map((x) => faixa(x.track)).filter(Boolean) };
+    if (tipo === 'episodios') return { faixas: (await this.todas('/me/episodes', {}, 'items', 100)).map((x) => faixa(x.episode)).filter(Boolean) };
+    if (tipo === 'playlist') {
+      // o endpoint novo é /items; contas antigas ainda respondem em /tracks
+      let itens;
+      try {
+        itens = await this.todas(`/playlists/${id}/items`, {}, 'items', 300);
+      } catch {
+        itens = await this.todas(`/playlists/${id}/tracks`, {}, 'items', 300);
+      }
+      return { faixas: itens.map((x) => faixa(x.item ?? x.track)).filter(Boolean) };
+    }
+    if (tipo === 'album') {
+      const a = await this.api('GET', `/albums/${id}`);
+      return { faixas: (await this.todas(`/albums/${id}/tracks`, {}, 'items', 200)).map((t) => faixa(t, { capa: menorCapa(a?.images) })).filter(Boolean) };
+    }
+    if (tipo === 'artista') {
+      const r = await this.api('GET', `/artists/${id}/top-tracks`, { query: { market: this.mercado } });
+      return { faixas: (r?.tracks ?? []).map((t) => faixa(t)).filter(Boolean) };
+    }
+    if (tipo === 'podcast') return { faixas: (await this.todas(`/shows/${id}/episodes`, {}, 'items', 100)).map((e) => faixa(e)).filter(Boolean) };
+    throw new ErroSpotify('Item desconhecido.');
+  }
+
+  // toca um item (do começo ou a partir de uma faixa), transferindo para o PC se preciso
+  async tocarItem({ tipo, uri, usuario, aPartirDe, faixas }) {
+    const dispositivo = await this.garantirDispositivo();
+    let corpo;
+    if (tipo === 'curtidas') corpo = { context_uri: `spotify:user:${usuario}:collection` };
+    else if (tipo === 'artista' && aPartirDe && faixas?.length) corpo = { uris: faixas.slice(0, 50) };
+    else if (tipo === 'episodios') corpo = { uris: (faixas ?? []).slice(0, 50) };
+    else corpo = { context_uri: uri };
+    if (aPartirDe) corpo.offset = { uri: aPartirDe };
+    if (!corpo.context_uri && !corpo.uris?.length) throw new ErroSpotify('Nada para tocar aqui.');
+    await this.api('PUT', '/me/player/play', { query: { device_id: dispositivo }, corpo });
   }
 }
 

@@ -28,6 +28,7 @@ export function useMusica({ painelAberto }) {
   const [situacao, setSituacao] = useState(null); // { configurado, conectado, redirectUri }
   const [estado, setEstado] = useState(null); // { tocando, item, dispositivo, lidoEm }
   const [corCapa, setCorCapa] = useState(null); // [r, g, b] da capa atual
+  const [aSeguir, setASeguir] = useState(null); // próxima da fila { titulo, artista, capa }
   const [recemPausado, setRecemPausado] = useState(false); // a pílula mostra a capa apagada por uns segundos
   const [erro, setErro] = useState(null);
   const [ocupado, setOcupado] = useState(null);
@@ -87,6 +88,13 @@ export function useMusica({ painelAberto }) {
     const id = setTimeout(() => setRecemPausado(false), PAUSADO_NA_PILULA_MS);
     return () => clearTimeout(id);
   }, [tocando]);
+
+  // próxima da fila: só relê quando a música muda e o painel está aberto
+  const faixaAtual = estado?.item?.titulo ?? null;
+  useEffect(() => {
+    if (!painelAberto || !conectado || !faixaAtual) return;
+    chamar((p) => p.fila()).then((r) => r.ok && setASeguir(r.dados.proxima));
+  }, [painelAberto, conectado, faixaAtual]);
 
   // brilho do card: cor média da capa, calculada no processo principal
   const capa = estado?.item?.capa ?? null;
@@ -222,6 +230,8 @@ export function useMusica({ painelAberto }) {
     conectado,
     estado,
     corCapa,
+    aSeguir,
+    recarregarSituacao: carregarSituacao,
     recemPausado,
     erro,
     ocupado,

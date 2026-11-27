@@ -117,6 +117,8 @@ const musica = {
     item: { titulo: 'Maré Mansa ao Entardecer', artista: 'Trio Fictício', capa: CAPA, duracaoMs: 214000, progressoMs: 83000 },
   },
   corCapa: [74, 128, 180],
+  aSeguir: { titulo: 'Vento Norte', artista: 'Trio Fictício' },
+  recarregarSituacao: nada,
   recemPausado: false,
   volume: { nivel: 62, mudo: false },
   erroVolume: null,

@@ -14,6 +14,7 @@ const {
   safeStorage,
   shell,
 } = require('electron');
+const fs = require('fs');
 const path = require('path');
 const { ServidorPython } = require('./servidor-python');
 const { loginGoogle } = require('./login-google');
@@ -194,6 +195,7 @@ const musica = new Musica({
     decifrar: (buf) => safeStorage.decryptString(buf),
   },
   abrirNavegador: (url) => shell.openExternal(url),
+  mercado: app.getLocaleCountryCode() || 'BR',
   // o app vem da lista liberada (id "spotify"); sem ele, tenta o protocolo spotify:
   abrirAppSpotify: async () => {
     if (sistema.temApp('spotify')) return sistema.abrirApp('spotify');
@@ -245,6 +247,68 @@ ipcMain.handle('musica:continuar', () => naMusica(() => musica.continuar()));
 ipcMain.handle('musica:pausar', () => naMusica(() => musica.pausar()));
 ipcMain.handle('musica:proxima', () => naMusica(() => musica.proxima()));
 ipcMain.handle('musica:anterior', () => naMusica(() => musica.anterior()));
+ipcMain.handle('musica:fila', () => naMusica(() => musica.fila()));
+
+// ---- Sua Biblioteca: o cache (lista e capas) volta na hora; a versão nova
+// chega depois pelo evento musica:biblioteca
+const ARQ_BIBLIOTECA = path.join(PASTA_NEXO, 'musica', 'biblioteca.json');
+let atualizandoBiblioteca = null;
+function lerBibliotecaSalva() {
+  try {
+    return JSON.parse(fs.readFileSync(ARQ_BIBLIOTECA, 'utf8'));
+  } catch {
+    return null;
+  }
+}
+function atualizarBiblioteca() {
+  atualizandoBiblioteca ??= musica
+    .biblioteca()
+    .then((b) => {
+      fs.writeFileSync(ARQ_BIBLIOTECA, JSON.stringify(b));
+      musica.usuario = b.usuario;
+      enviarTodos('musica:biblioteca', { ok: true, dados: b });
+      return { ok: true, dados: b };
+    })
+    .catch((e) => {
+      const r = { ok: false, erro: e.message, status: e.status ?? 0 };
+      enviarTodos('musica:biblioteca', r);
+      return r;
+    })
+    .finally(() => {
+      atualizandoBiblioteca = null;
+    });
+  return atualizandoBiblioteca;
+}
+ipcMain.handle('musica:biblioteca', async () => {
+  const salva = lerBibliotecaSalva();
+  if (salva) {
+    musica.usuario ??= salva.usuario;
+    atualizarBiblioteca(); // em segundo plano
+    return { ok: true, dados: salva, doCache: true };
+  }
+  return atualizarBiblioteca();
+});
+
+const TIPOS_ITEM = new Set(['curtidas', 'episodios', 'playlist', 'album', 'artista', 'podcast']);
+const ID_SPOTIFY = /^[A-Za-z0-9]{1,64}$/;
+const URI_CONTEXTO = /^spotify:(album|playlist|artist|show):[A-Za-z0-9]{1,64}$/;
+const URI_FAIXA = /^spotify:(track|episode):[A-Za-z0-9]{1,64}$/;
+ipcMain.handle('musica:abrir-item', (_e, tipo, id) => {
+  if (!TIPOS_ITEM.has(tipo) || !(tipo === 'curtidas' || tipo === 'episodios' || ID_SPOTIFY.test(String(id)))) return { ok: false, erro: 'Pedido inválido' };
+  return naMusica(() => musica.abrirItem(tipo, id));
+});
+ipcMain.handle('musica:tocar-item', async (_e, pedido) => {
+  const p = pedido && typeof pedido === 'object' ? pedido : {};
+  const faixas = Array.isArray(p.faixas) ? p.faixas.filter((f) => URI_FAIXA.test(String(f))).slice(0, 50) : [];
+  const valido =
+    TIPOS_ITEM.has(p.tipo) &&
+    (p.tipo === 'curtidas' || p.tipo === 'episodios' || URI_CONTEXTO.test(String(p.uri))) &&
+    (p.aPartirDe === undefined || p.aPartirDe === null || URI_FAIXA.test(String(p.aPartirDe)));
+  if (!valido) return { ok: false, erro: 'Pedido inválido' };
+  if (p.tipo === 'curtidas' && !musica.usuario) musica.usuario = (await musica.api('GET', '/me').catch(() => null))?.id;
+  return naMusica(() => musica.tocarItem({ tipo: p.tipo, uri: p.uri, usuario: musica.usuario, aPartirDe: p.aPartirDe ?? null, faixas }));
+});
+
 ipcMain.handle('musica:posicao', (_e, ms) =>
   comoInteiro(ms, 0, 24 * 3600 * 1000) === null ? { ok: false, erro: 'Pedido inválido' } : naMusica(() => musica.posicao(ms)),
 );
