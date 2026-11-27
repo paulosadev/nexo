@@ -48,6 +48,7 @@ DEV = os.environ.get("NEXO_DEV") == "1"
 
 # pedido: espera a fala começar, termina depois de um silêncio
 ESPERA_FALA_S = 4.0
+ESPERA_CONTINUA_S = 5.0  # conversa contínua: tempo para começar a falar depois da resposta
 SILENCIO_FIM_S = 0.8
 MAX_PEDIDO_S = 12.0
 
@@ -138,6 +139,7 @@ class Voz:
         self._ativar_agora = threading.Event()
         self._parar = threading.Event()
         self._fila = queue.Queue(maxsize=200)
+        self._continuacao = False
         self._modelo = None
         self._thread = None
 
@@ -251,8 +253,11 @@ class Voz:
         self._parar.set()
         self._acordar.set()
 
-    def ativar_agora(self):
-        """Como se tivesse ouvido "Oi, Nexo" (botão/atalho): já grava o pedido."""
+    def ativar_agora(self, continuacao=False):
+        """Como se tivesse ouvido "Oi, Nexo" (botão/atalho): já grava o pedido.
+        continuacao: conversa contínua (depois de uma resposta): sem bipe e, se
+        ninguém falar, volta a esperar a palavra sem mostrar "não ouvi"."""
+        self._continuacao = continuacao
         self._ativar_agora.set()
 
     def _rodar(self):
@@ -314,7 +319,8 @@ class Voz:
             while not self._acordar.is_set() and not self._parar.is_set():
                 if self._ativar_agora.is_set():
                     self._ativar_agora.clear()
-                    self._pedido(b"")
+                    continuacao, self._continuacao = self._continuacao, False
+                    self._pedido(b"", continuacao)
                     reconhecedor.Reset()
                     historico.clear()
                     amostras = 0
@@ -363,11 +369,21 @@ class Voz:
         return None
 
     # ------------------------------------------------------------ pedido
-    def _pedido(self, inicio: bytes):
-        self.emitir("ativado", {})
+    def _pedido(self, inicio: bytes, continuacao=False):
+        self.emitir("ativado", {"continuacao": continuacao})
         self._set_estado("gravando")
         audio = bytearray(inicio)
         ruido = 250.0
+        if continuacao:
+            # conversa contínua: mede o ambiente (ex.: música tocando) antes de decidir o que é fala
+            amostra = []
+            while len(amostra) < 4 and not self._acordar.is_set():
+                try:
+                    amostra.append(self._fila.get(timeout=0.5))
+                except queue.Empty:
+                    break
+            if amostra:
+                ruido = max(ruido, sum(self._rms(b) for b in amostra) / len(amostra))
         falou = self._tem_fala(inicio, ruido)
         silencio = 0.0
         comeco = time.monotonic()
@@ -387,8 +403,11 @@ class Voz:
                 else:
                     silencio += len(bloco) / 2 / TAXA
                     ruido = 0.9 * ruido + 0.1 * self._rms(bloco)
-            if not falou and decorrido > ESPERA_FALA_S:
-                self.emitir("nada", {"mensagem": "Não ouvi nenhum pedido."})
+            if not falou and decorrido > (ESPERA_CONTINUA_S if continuacao else ESPERA_FALA_S):
+                if continuacao:
+                    self.emitir("fim_conversa", {})
+                else:
+                    self.emitir("nada", {"mensagem": "Não ouvi nenhum pedido."})
                 self._set_estado("ouvindo")
                 return
             if (falou and silencio >= SILENCIO_FIM_S) or decorrido > MAX_PEDIDO_S:

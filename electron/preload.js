@@ -77,7 +77,7 @@ contextBridge.exposeInMainWorld('nexo', {
     microfones: () => ipcRenderer.invoke('assistente:microfones'),
     configurar: (pedido) => ipcRenderer.invoke('assistente:configurar', pedido),
     salvarChave: (chave) => ipcRenderer.invoke('assistente:salvar-chave', chave),
-    ativar: () => ipcRenderer.invoke('assistente:ativar'),
+    ativar: (continuacao) => ipcRenderer.invoke('assistente:ativar', continuacao),
     catalogo: (catalogo, contexto) => ipcRenderer.invoke('assistente:catalogo', catalogo, contexto),
     entender: (texto) => ipcRenderer.invoke('assistente:entender', texto),
     falar: (texto) => ipcRenderer.invoke('assistente:falar', texto),

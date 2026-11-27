@@ -91,6 +91,17 @@ export default function Assistente() {
             aoMudar={(v) => a().configurar({ sensibilidade: v })}
           />
         </Linha>
+        <Linha
+          icone={IconeAssistente}
+          titulo="Conversa contínua"
+          descricao="Depois de responder, continua ouvindo alguns segundos: dá para pedir outra coisa sem dizer “Oi, Nexo”. “Obrigado” encerra."
+        >
+          <Interruptor
+            ligado={prefs.conversaContinua}
+            rotulo="Conversa contínua"
+            aoMudar={(v) => definirPreferencia('conversaContinua', v)}
+          />
+        </Linha>
         <Linha icone={IconeAssistente} titulo="Som ao ativar" descricao="Bipe curto quando o Nexo ouve “Oi, Nexo” e começa a gravar o pedido. Também no menu da bandeja.">
           <Interruptor ligado={prefs.somAtivacao} rotulo="Som ao ativar" aoMudar={(v) => definirPreferencia('somAtivacao', v)} />
         </Linha>

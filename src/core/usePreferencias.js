@@ -12,6 +12,7 @@ const PADRAO = {
   casaApelidos: {},
   duplicarAoBloquear: true,
   somAtivacao: true,
+  conversaContinua: true,
 };
 
 export function usePreferencias() {

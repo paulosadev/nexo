@@ -104,7 +104,7 @@ ipcMain.handle('assistente:configurar', (_e, pedido) => {
 ipcMain.handle('assistente:salvar-chave', (_e, chave) =>
   typeof chave === 'string' && chave.length <= 200 ? reqVoz('POST', '/voz/chave', { chave }) : { ok: false, erro: 'Pedido inválido' },
 );
-ipcMain.handle('assistente:ativar', () => reqVoz('POST', '/voz/ativar'));
+ipcMain.handle('assistente:ativar', (_e, continuacao) => reqVoz('POST', '/voz/ativar', { continuacao: continuacao === true }));
 // etapa (c): o catálogo de ações vem da pílula (registro de ações) e vira o
 // reconhecedor local + as tools do Groq. Só dados: ids, descrições e schemas.
 ipcMain.handle('assistente:catalogo', (_e, catalogo, contexto) => {

@@ -5,7 +5,7 @@ import { IconeMicrofone, IconeMicrofoneMudo, LogoNexo } from './icones';
 export function vozNaPilula(voz) {
   const f = voz?.fase?.tipo;
   const e = voz?.servidor?.estado;
-  if (f === 'ativado' && e === 'gravando') return { classe: 'gravando', texto: 'Ouvindo…', icone: 'mic' };
+  if (f === 'ativado' && e === 'gravando') return { classe: 'gravando', texto: voz.fase.continuacao ? 'Pode falar…' : 'Ouvindo…', icone: 'mic' };
   if (f === 'ativado' || f === 'transcrevendo') return { classe: 'pensando', texto: 'Entendendo…', icone: 'mic' };
   if (f === 'pensando') return { classe: 'pensando', texto: `“${voz.fase.texto}”`, icone: 'mic' };
   if (f === 'falando' || f === 'falou') return { classe: f === 'falando' ? 'falando' : 'texto', texto: voz.fase.texto, icone: 'fala' };

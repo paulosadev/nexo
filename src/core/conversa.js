@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { aoMudarAcoes, executarAcao, listarAcoes } from './acoes';
 import { fraseDoPlano } from './frases';
+import { usePreferencias } from './usePreferencias';
 
 // Etapas (c) e (d) na pílula: recebe o PLANO do assistente, executa pelo
 // registro de ações, monta uma frase curta com o resultado e fala.
@@ -47,7 +48,8 @@ function resumo({ acao, resultado }) {
 async function falaDaIa(texto, plano, execucoes) {
   const r = await ponte()?.responder({
     texto,
-    execucoes: execucoes.map(resumo),
+    // consultas que o próprio assistente fez (ex.: clima) entram como resultado
+    execucoes: [...execucoes.map(resumo), ...(plano.consultas ?? [])].slice(0, 10),
     rascunho: plano.resposta ?? null,
     pergunta: plano.pergunta ?? null,
     aprendeu: plano.aprendeu ?? [],
@@ -86,6 +88,9 @@ export function useConversa(voz, contexto) {
 
   // plano -> executar -> falar
   const { mostrar } = voz;
+  const { conversaContinua } = usePreferencias();
+  const continuaRef = useRef(conversaContinua);
+  continuaRef.current = conversaContinua;
   useEffect(() => {
     const p = ponte();
     if (!p?.aoEvento) return undefined;
@@ -108,8 +113,9 @@ export function useConversa(voz, contexto) {
       mostrar('falando', { texto: frase });
       await falar(frase);
       mostrar('falou', { texto: frase });
-      // perguntou de volta: escuta a resposta sem precisar de "Oi, Nexo"
-      if (plano.pergunta) setTimeout(() => ponte()?.ativar(), 300);
+      // perguntou de volta, ou conversa contínua (como a Siri): continua ouvindo sem
+      // "Oi, Nexo"; se ninguém falar, volta a esperar a palavra. "Obrigado" encerra.
+      if (plano.pergunta || (continuaRef.current && !plano.fim)) setTimeout(() => ponte()?.ativar(true), 300);
     });
   }, [mostrar]);
 }

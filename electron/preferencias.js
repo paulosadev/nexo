@@ -52,6 +52,8 @@ const CHAVES = {
   casaApelidos: { padrao: {}, valido: apelidosValidos },
   // Assistente: bipe quando ouve "Oi, Nexo"
   somAtivacao: { padrao: true, valido: (v) => typeof v === 'boolean' },
+  // depois de responder, continua ouvindo alguns segundos sem precisar de "Oi, Nexo"
+  conversaContinua: { padrao: true, valido: (v) => typeof v === 'boolean' },
   // Sistema
   duplicarAoBloquear: { padrao: true, valido: (v) => typeof v === 'boolean' },
 };

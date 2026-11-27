@@ -19,6 +19,8 @@ import unicodedata
 import urllib.error
 import urllib.request
 
+from .clima import ErroClima, clima
+
 GROQ_CHAT = "https://api.groq.com/openai/v1/chat/completions"
 GROQ_MODELOS = "https://api.groq.com/openai/v1/models"
 # preferência: modelos do plano gratuito com bom tool calling
@@ -148,6 +150,10 @@ def entender_local(texto: str, ctx: dict):
         if all(pl and pl.get("acoes") and not pl.get("pergunta") for pl in planos):
             return {"acoes": [a for pl in planos for a in pl["acoes"]], "resposta": None}
         return None
+
+    # fim da conversa contínua: a IA responde e o Nexo para de ouvir
+    if re.fullmatch(r"(obrigad[oa]( nexo)?|valeu|vlw|so isso|era so isso|e so isso|tchau|ate mais|pode parar|nada|nao|deixa|esquece|tudo certo|beleza)", t):
+        return {"acoes": [], "resposta": None, "fim": True}
 
     # hora e data
     if re.search(r"\b(que horas|que hora|horas sao|me diz a hora|qual a hora)\b", t) or re.search(r"\b(que dia e hoje|qual a data|que data|dia de hoje)\b", t):
@@ -355,6 +361,13 @@ def tools_do_catalogo(catalogo):
             ["fato"],
         ),
         ("esquecer", "Apaga da memória o que contém este trecho, quando o usuário pede para esquecer algo.", {"trecho": {"type": "string", "maxLength": 120}}, ["trecho"]),
+        (
+            "clima",
+            "Consulta o clima de uma cidade (agora, hoje e amanhã: temperatura, sensação, máxima, mínima, chance de chuva). "
+            "Use a cidade que o usuário disser; se ele não disser, use a da memória; se não souber, pergunte e depois chame `lembrar` com a cidade dele.",
+            {"cidade": {"type": "string", "maxLength": 80}},
+            ["cidade"],
+        ),
     ]
     for nome, desc, props, obrig in extras:
         tools.append({"type": "function", "function": {"name": nome, "description": desc, "parameters": {"type": "object", "properties": props, "required": obrig}}})
@@ -389,7 +402,7 @@ def entender_groq(chave, texto, catalogo, ctx, historico, memoria):
     """Laço de agente: o modelo pede uma ferramenta por vez até terminar (máx. 4 rodadas)."""
     mensagens = [_sistema(ctx, memoria.texto(), TAREFA_PLANO), *historico, {"role": "user", "content": texto}]
     por_nome = {nome_tool(a["id"]): a["id"] for a in catalogo}
-    acoes, pergunta, aprendeu, resposta = [], None, [], None
+    acoes, pergunta, aprendeu, resposta, consultas = [], None, [], None, []
     for _ in range(4):
         r = _groq(chave, GROQ_CHAT, {"model": modelo_groq(chave), "messages": mensagens, "tools": tools_do_catalogo(catalogo), "tool_choice": "auto", "temperature": 0.3, "max_tokens": 500})
         msg = (r.get("choices") or [{}])[0].get("message", {})
@@ -413,6 +426,14 @@ def entender_groq(chave, texto, catalogo, ctx, historico, memoria):
                 if novo:
                     aprendeu.append(novo["fato"])
                 retorno = "guardado na memória"
+            elif nome == "clima":
+                try:
+                    dados = clima(args.get("cidade", ""))
+                    consultas.append({"acao": "clima", "args": args, "ok": True, "dados": dados})
+                    retorno = json.dumps(dados, ensure_ascii=False)
+                except ErroClima as e:
+                    consultas.append({"acao": "clima", "args": args, "ok": False, "erro": str(e)})
+                    retorno = str(e)
             elif nome == "esquecer":
                 n = memoria.esquecer(trecho=str(args.get("trecho", ""))[:120])
                 retorno = f"{n} item(ns) apagado(s) da memória"
@@ -425,7 +446,7 @@ def entender_groq(chave, texto, catalogo, ctx, historico, memoria):
             break
     if resposta:
         resposta = re.sub(r"[*_`#]+", "", resposta)[:240]
-    return {"acoes": acoes, "resposta": resposta, "pergunta": pergunta, "aprendeu": aprendeu}
+    return {"acoes": acoes, "resposta": resposta, "pergunta": pergunta, "aprendeu": aprendeu, "consultas": consultas}
 
 
 TAREFA_FALA = (

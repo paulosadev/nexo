@@ -30,6 +30,7 @@ export function useVoz() {
 
   const mostrar = useCallback((tipo, dados = {}) => {
     clearTimeout(timer.current);
+    if (!tipo) return setFase(null);
     setFase({ tipo, ...dados });
     if (TEMPO_FASE[tipo]) timer.current = setTimeout(() => setFase(null), TEMPO_FASE[tipo]);
   }, []);
@@ -41,9 +42,11 @@ export function useVoz() {
     const desfazer = p.aoEvento(({ tipo, dados }) => {
       if (tipo === 'estado') return setServidor(dados);
       if (tipo === 'ativado') {
+        if (dados?.continuacao) return mostrar('ativado', { continuacao: true });
         if (comSom.current) tocarBipe();
         return mostrar('ativado');
       }
+      if (tipo === 'fim_conversa') return mostrar(null);
       if (tipo === 'transcrevendo') return mostrar('transcrevendo');
       if (tipo === 'texto') return mostrar('pensando', { texto: dados.texto });
       if (tipo === 'erro') return mostrar('erro', { mensagem: dados.mensagem, erroTipo: dados.tipo });

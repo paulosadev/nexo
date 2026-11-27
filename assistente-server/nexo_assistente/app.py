@@ -159,11 +159,15 @@ def salvar_chave(pedido: PedidoChave):
     return {"ok": ok, "mensagem": mensagem, "estado": voz.resumo()}
 
 
+class PedidoAtivar(BaseModel):
+    continuacao: bool = False
+
+
 @app.post("/voz/ativar", dependencies=[Depends(exigir_token)])
-def ativar():
+def ativar(pedido: PedidoAtivar | None = None):
     if voz.estado != "ouvindo":
         raise HTTPException(status_code=409, detail="O assistente não está ouvindo agora")
-    voz.ativar_agora()
+    voz.ativar_agora(continuacao=bool(pedido and pedido.continuacao))
     return {"ok": True}
 
 
