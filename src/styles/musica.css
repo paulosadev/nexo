@@ -23,6 +23,7 @@
 
 /* card principal: tomado pela cor do álbum */
 .musica-palco {
+  min-width: 0;
   min-height: 0;
   display: flex;
   align-items: center;
@@ -259,6 +260,7 @@
 
 /* coluna da direita: volume (anel) e "A seguir" */
 .musica-lateral {
+  min-width: 0; /* sem isso, um nome longo em "A seguir" alarga a coluna além do painel */
   min-height: 0;
   display: grid;
   grid-template-rows: 1.15fr 1fr;
@@ -266,6 +268,7 @@
 }
 
 .musica-volume-card {
+  min-width: 0;
   display: flex;
   align-items: center;
   gap: 14px;
@@ -293,6 +296,7 @@
 }
 
 .musica-seguir {
+  min-width: 0;
   display: flex;
   flex-direction: column;
   justify-content: space-between;

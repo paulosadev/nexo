@@ -131,7 +131,17 @@ export default function Notch({ modulos, estados, janela, voz }) {
                 <span className="marca-nome">Nexo</span>
               </button>
 
-              <nav className="seletor" aria-label="Módulos" style={{ '--n': modulos.length, '--i': indiceAtivo }}>
+              {/* com o painel aberto, a voz aparece por cima das abas */}
+              {vozEmFoco && (
+                <div className="voz-aberta" key={voz.fase?.tipo}>
+                  <IndicadorVoz info={infoVoz} />
+                </div>
+              )}
+              <nav
+                className={vozEmFoco ? 'seletor escondido' : 'seletor'}
+                aria-label="Módulos"
+                style={{ '--n': modulos.length, '--i': indiceAtivo }}
+              >
                 <span className="seletor-indicador" aria-hidden="true" />
                 {modulos.map((m) => {
                   const selecionado = m.id === modulo;
