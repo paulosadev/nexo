@@ -1,18 +1,28 @@
 /* ---------- notch ----------
    A janela (820 × 420) é transparente e tem sempre o mesmo tamanho; o notch
    é a única peça visível. Topo reto colado na borda da tela, com "ombros"
-   côncavos nas laterais (parece sair da borda), só os cantos de baixo
-   arredondados e sombra só embaixo (spread negativo não vaza para cima). */
+   côncavos nas laterais (parece sair da borda) e só os cantos de baixo
+   arredondados.
+
+   O notch tem SEMPRE o tamanho do painel aberto. O que aparece é recortado por
+   clip-path: fechado, só a pílula (largura --pw, medida no JS); aberto, tudo.
+   Abrir/fechar anima só clip-path, transform e opacity (60 fps, sem layout),
+   com uma curva de mola. A sombra é um drop-shadow no invólucro, então segue o
+   recorte. */
 :root {
   --notch-fundo: #05070a;
   --barra-fechada: 26px;
   --barra-hover: 30px;
   --barra-aberta: 48px;
+  --altura-painel: min(330px, calc(100vh - var(--barra-aberta) - 26px));
   /* largo e baixo; sobra 12px de cada lado da janela para a sombra */
   --largura-aberto: min(796px, calc(100vw - 24px));
-  --ombro: 9px;
   --curva: cubic-bezier(0.32, 0.72, 0, 1);
   --duracao: 0.34s;
+  /* mola amortecida (2% de overshoot), gerada a partir de z = 0.78, w = 13 */
+  --mola: linear(0, 0.0844, 0.2633, 0.4609, 0.638, 0.7783, 0.8797, 0.947, 0.9876, 1.0091, 1.0182, 1.0199, 1.0177,
+    1.0139, 1.01, 1.0066, 1.004, 1.0021, 1.0009, 1.0001, 0.9998, 0.9996, 0.9996, 0.9997, 0.9997, 0.9998, 0.9999, 0.9999, 1);
+  --duracao-mola: 0.52s;
 }
 
 .tela {
@@ -20,94 +30,160 @@
   inset: 0;
 }
 
-.notch {
+/* invólucro: posiciona o notch e desenha a sombra do recorte */
+.notch-sombra {
+  --ph: var(--barra-fechada);
+  --pr: 13px;
+  --ombro: 9px;
+  --ombro-escala: 0.75; /* 9px de 12px */
   position: absolute;
   top: 0;
   left: 50%;
   translate: -50% 0;
-  width: fit-content;
-  display: flex;
-  flex-direction: column;
+  filter: drop-shadow(0 7px 9px rgba(0, 0, 0, 0.6));
+  transition: filter 0.3s;
+}
+
+/* hover na pílula fechada: cresce 4px e ganha um brilho azul por baixo */
+.notch-sombra:has(.notch:not(.aberto) .pilula:hover) {
+  --ph: var(--barra-hover);
+  --pr: 15px;
+  filter: drop-shadow(0 7px 9px rgba(0, 0, 0, 0.6)) drop-shadow(0 4px 8px rgba(155, 203, 255, 0.35));
+}
+
+.notch-sombra:has(.notch.aberto) {
+  --ombro: 12px;
+  --ombro-escala: 1;
+  filter: drop-shadow(0 18px 22px rgba(0, 0, 0, 0.75));
+}
+
+.notch {
+  width: var(--largura-aberto);
   background: var(--notch-fundo);
-  /* sem borda: um contorno não continua pelos ombros e aparece como risco nas laterais */
-  border-radius: 0 0 13px 13px;
-  box-shadow: 0 8px 18px -8px rgba(0, 0, 0, 0.75);
-  transition:
-    width var(--duracao) var(--curva),
-    border-radius var(--duracao) var(--curva),
-    box-shadow 0.25s;
-}
-
-/* ombros côncavos: preenchem o canto entre a borda da tela e a lateral do notch */
-.notch::before,
-.notch::after {
-  content: '';
-  position: absolute;
-  top: 0;
-  width: var(--ombro);
-  height: var(--ombro);
-  pointer-events: none;
-}
-
-.notch::before {
-  left: calc(-1 * var(--ombro));
-  background: radial-gradient(circle at 0 100%, transparent calc(var(--ombro) - 0.5px), var(--notch-fundo) var(--ombro));
-}
-
-.notch::after {
-  right: calc(-1 * var(--ombro));
-  background: radial-gradient(circle at 100% 100%, transparent calc(var(--ombro) - 0.5px), var(--notch-fundo) var(--ombro));
-}
-
-/* hover: cresce 4px, brilho azul por baixo e a seta indicando que abre */
-.notch:not(.aberto):hover {
-  border-radius: 0 0 15px 15px;
-  box-shadow:
-    0 8px 18px -8px rgba(0, 0, 0, 0.75),
-    0 8px 16px -8px rgba(155, 203, 255, 0.45);
-}
-
-.notch:not(.aberto):hover .barra {
-  height: var(--barra-hover);
+  /* fechado: só a pílula, centralizada, com a altura da barra */
+  clip-path: inset(
+    0 calc((100% - var(--pw) - (var(--ph) - var(--barra-fechada))) / 2) calc(100% - var(--ph))
+      calc((100% - var(--pw) - (var(--ph) - var(--barra-fechada))) / 2) round 0 0 var(--pr) var(--pr)
+  );
+  transition: clip-path var(--duracao-mola) var(--mola);
 }
 
 .notch.aberto {
-  --ombro: 12px;
-  width: var(--largura-aberto);
-  border-radius: 0 0 26px 26px;
-  box-shadow: 0 24px 44px -20px rgba(0, 0, 0, 0.9);
+  clip-path: inset(0 0 0 0 round 0 0 26px 26px);
 }
 
-/* ---------- barra ---------- */
-.barra {
-  flex-shrink: 0;
-  height: var(--barra-fechada);
+/* ombros côncavos: preenchem o canto entre a borda da tela e a lateral do
+   notch. Acompanham a borda do recorte só com transform. */
+.ombro {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: 12px;
+  height: 12px;
+  pointer-events: none;
+  transform-origin: 0 0;
+  transition: transform var(--duracao-mola) var(--mola);
+}
+
+.ombro-esq {
+  background: radial-gradient(circle at 0 100%, transparent 11.5px, var(--notch-fundo) 12px);
+  transform: translateX(calc(var(--pw) / -2 - (var(--ph) - var(--barra-fechada)) / 2 - var(--ombro)))
+    scale(var(--ombro-escala));
+}
+
+.ombro-dir {
+  background: radial-gradient(circle at 100% 100%, transparent 11.5px, var(--notch-fundo) 12px);
+  transform: translateX(calc(var(--pw) / 2 + (var(--ph) - var(--barra-fechada)) / 2)) scale(var(--ombro-escala));
+}
+
+.notch-sombra:has(.notch.aberto) .ombro-esq {
+  transform: translateX(calc(var(--largura-aberto) / -2 - 12px)) scale(1);
+}
+
+.notch-sombra:has(.notch.aberto) .ombro-dir {
+  transform: translateX(calc(var(--largura-aberto) / 2)) scale(1);
+}
+
+/* ---------- camadas ---------- */
+.camada-fechada {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  transition:
-    height var(--duracao) var(--curva),
-    padding var(--duracao) var(--curva);
+  justify-content: center;
+  transition: opacity 0.18s, transform var(--duracao-mola) var(--mola);
 }
 
-.notch.aberto .barra {
-  height: var(--barra-aberta);
-  padding: 0 8px 0 6px;
+.notch.aberto .camada-fechada {
+  opacity: 0;
+  transform: translateY(-6px);
+  transition: opacity 0.1s, transform 0.2s;
 }
 
-/* marca: logo + "Nexo" (+ timer quando fechado) */
-.marca {
-  height: 100%;
+.pilula {
+  position: relative;
+  height: var(--barra-hover);
+}
+
+.camada-aberta {
+  opacity: 0;
+  transform: translateY(-10px) scale(0.985);
+  transform-origin: 50% 0;
+  transition: opacity 0.14s, transform 0.2s var(--curva);
+}
+
+.notch.aberto .camada-aberta {
+  opacity: 1;
+  transform: none;
+  transition: opacity 0.26s 0.06s, transform var(--duracao-mola) var(--mola);
+}
+
+/* ---------- pílula fechada ---------- */
+.camada-fechada .marca {
+  height: var(--barra-fechada);
   display: inline-flex;
   align-items: center;
   gap: 7px;
   padding: 0 13px;
   border: none;
-  border-radius: 0 0 13px 13px;
   background: transparent;
   color: var(--texto);
   white-space: nowrap;
+  transition: transform var(--duracao) var(--curva), color 0.2s;
+}
+
+.pilula:hover .marca {
+  color: #fff;
+  transform: translateY(2px); /* acompanha a pílula que cresceu 4px */
+}
+
+.logo-nexo {
+  width: auto;
+  height: 13px;
+  flex-shrink: 0;
+}
+
+.marca-nome {
+  font-family: var(--display);
+  font-weight: 700;
+  font-size: 11.5px;
+  letter-spacing: 0.02em;
+}
+
+/* seta de "abre" só no hover da pílula fechada */
+.seta-abrir {
+  width: 0;
+  margin-left: -7px;
+  opacity: 0;
+  color: var(--texto2);
+  transition: width 0.2s var(--curva), margin 0.2s var(--curva), opacity 0.15s;
+}
+
+.pilula:hover .seta-abrir {
+  width: 10px;
+  margin-left: 0;
+  opacity: 1;
 }
 
 .marca:focus-visible,
@@ -117,70 +193,13 @@
   outline-offset: -2px;
 }
 
-.logo-nexo {
-  width: auto;
-  height: 13px;
-  flex-shrink: 0;
-  transition: height var(--duracao) var(--curva);
-}
-
-.marca-nome {
-  font-family: var(--display);
-  font-weight: 700;
-  font-size: 11.5px;
-  letter-spacing: 0.02em;
-  transition: font-size var(--duracao) var(--curva);
-}
-
-.notch:not(.aberto):hover .marca {
-  padding: 0 15px;
-  color: #fff;
-}
-
-.notch:not(.aberto):hover .logo-nexo {
-  height: 14px;
-}
-
-.notch:not(.aberto):hover .marca-nome {
-  font-size: 12px;
-}
-
-/* seta de "abre" só no hover da pílula fechada */
-.seta-abrir {
-  display: none;
-  color: var(--texto2);
-}
-
-.notch:not(.aberto):hover .seta-abrir {
-  display: block;
-}
-
-.notch.aberto .marca {
-  height: 34px;
-  border-radius: 10px;
-  padding: 0 12px;
-  gap: 8px;
-}
-
-.notch.aberto .marca:hover {
-  background: rgba(255, 255, 255, 0.04);
-}
-
-.notch.aberto .logo-nexo {
-  height: 16px;
-}
-
-.notch.aberto .marca-nome {
-  font-size: 14px;
-}
-
 .indicadores {
   display: inline-flex;
   align-items: center;
   gap: 7px;
 }
 
-/* divisor fino entre a marca e o timer */
+/* divisor fino entre a marca e os indicadores */
 .indicadores::before {
   content: '';
   width: 1px;
@@ -188,12 +207,11 @@
   background: rgba(255, 255, 255, 0.14);
 }
 
-.indicadores:empty,
-.notch.aberto .indicadores {
+.indicadores:empty {
   display: none;
 }
 
-/* timer do Pomodoro na pílula fechada, separado da marca por um pontinho */
+/* timer do Pomodoro na pílula fechada, com um pontinho antes */
 .indicador-timer {
   display: inline-flex;
   align-items: center;
@@ -234,91 +252,17 @@
   }
 }
 
-/* seletor de módulos e menu: só com o notch aberto */
-.seletor,
-.botao-menu {
-  display: none;
-}
-
-.notch.aberto .seletor,
-.notch.aberto .botao-menu {
-  display: flex;
-  animation: surgir 0.28s var(--curva) both;
-  animation-delay: 0.06s;
-}
-
-@keyframes surgir {
-  from {
-    opacity: 0;
-    translate: 0 -4px;
-  }
-}
-
-.notch.aberto .seletor {
-  display: grid;
-}
-
-.seletor {
-  grid-auto-flow: column;
-  grid-auto-columns: minmax(0, 1fr);
-  gap: 2px;
-  padding: 3px;
-  border-radius: 12px;
-  background: rgba(255, 255, 255, 0.04);
-}
-
-.seletor-item {
-  height: 30px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 7px;
-  padding: 0 16px;
-  border: none;
-  border-radius: 9px;
-  background: transparent;
-  color: var(--texto2);
-  font-size: 12.5px;
-  font-weight: 600;
-  transition: background 0.18s, color 0.18s;
-}
-
-.seletor-item:hover {
-  color: var(--texto);
-}
-
-.seletor-item.ativo {
-  background: #18212b;
-  color: var(--destaque);
-  box-shadow: 0 2px 8px -3px rgba(0, 0, 0, 0.7);
-}
-
-.botao-menu {
-  width: 34px;
-  height: 34px;
-  align-items: center;
-  justify-content: center;
-  border: none;
-  border-radius: 10px;
-  background: transparent;
-  color: var(--texto2);
-}
-
-.botao-menu:hover {
-  background: rgba(255, 255, 255, 0.05);
-  color: var(--texto);
-}
-
-/* barrinha de progresso do Pomodoro no pé da pílula: trilho apagado + preenchimento */
+/* barrinha de progresso do Pomodoro no pé da pílula */
 .notch-progresso {
   position: absolute;
   left: 10px;
   right: 10px;
-  bottom: 0;
+  top: 0;
   height: 2px;
   border-radius: 1px;
   overflow: hidden;
-  transition: opacity 0.2s;
+  transform: translateY(calc(var(--ph) - 2px));
+  transition: transform var(--duracao) var(--curva);
 }
 
 .notch-progresso-barra {
@@ -344,39 +288,205 @@
   background: var(--ambar);
 }
 
-.notch.aberto .notch-progresso {
-  opacity: 0;
+/* ---------- barra do painel aberto ---------- */
+.barra {
+  height: var(--barra-aberta);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 8px 0 6px;
 }
 
-/* ---------- painel (expande para baixo a partir da barra) ---------- */
-.notch-painel {
-  height: 0;
-  opacity: 0;
-  overflow: hidden;
-  contain: inline-size; /* não conta na largura natural: a pílula fechada fica do tamanho da marca */
-  border-radius: 0 0 25px 25px;
+.barra .marca {
+  height: 34px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 12px;
+  border: none;
+  border-radius: 10px;
   background: transparent;
-  transition:
-    height var(--duracao) var(--curva),
-    opacity 0.2s;
+  color: var(--texto);
+  transition: background 0.18s, scale 0.12s;
 }
 
-.notch.aberto .notch-painel {
-  height: auto;
-  opacity: 1;
+.barra .marca:hover {
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.barra .marca:active {
+  scale: 0.97;
+}
+
+.barra .logo-nexo {
+  height: 16px;
+}
+
+.barra .marca-nome {
+  font-size: 14px;
+}
+
+/* abas com um indicador que desliza até a aba ativa (só transform) */
+.seletor {
+  --gap: 2px;
+  --pad: 3px;
+  position: relative;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: var(--gap);
+  padding: var(--pad);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.seletor-indicador {
+  position: absolute;
+  top: var(--pad);
+  bottom: var(--pad);
+  left: var(--pad);
+  width: calc((100% - 2 * var(--pad) - (var(--n) - 1) * var(--gap)) / var(--n));
+  border-radius: 9px;
+  background: #18212b;
+  box-shadow: 0 2px 8px -3px rgba(0, 0, 0, 0.7);
+  transform: translateX(calc(var(--i) * (100% + var(--gap))));
+  transition: transform var(--duracao-mola) var(--mola);
+}
+
+.seletor-item {
+  position: relative; /* por cima do indicador */
+  height: 30px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 0 16px;
+  border: none;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--texto2);
+  font-size: 12.5px;
+  font-weight: 600;
+  transition: color 0.2s, scale 0.12s;
+}
+
+.seletor-item:hover {
+  color: var(--texto);
+}
+
+.seletor-item.ativo {
+  color: var(--destaque);
+}
+
+.seletor-item:active {
+  scale: 0.96;
+}
+
+.botao-menu {
+  width: 34px;
+  height: 34px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--texto2);
+  transition: background 0.18s, color 0.18s, scale 0.12s;
+}
+
+.botao-menu svg {
+  transition: transform 0.4s var(--curva);
+}
+
+.botao-menu:hover {
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--texto);
+}
+
+.botao-menu:hover svg {
+  transform: rotate(45deg);
+}
+
+.botao-menu:active {
+  scale: 0.92;
+}
+
+/* ---------- painel ---------- */
+.notch-painel {
+  position: relative;
+  height: var(--altura-painel);
+  overflow: hidden;
+  border-radius: 0 0 25px 25px;
 }
 
 /* linha fina separando a barra do painel, recuada das bordas */
 .notch-painel::before {
   content: '';
-  display: block;
+  position: absolute;
+  top: 0;
+  left: 18px;
+  right: 18px;
   height: 1px;
-  margin: 0 18px;
   background: rgba(255, 255, 255, 0.06);
+  z-index: 1;
 }
 
-/* altura fixa (o painel não "pula" ao trocar de módulo); a janela já é limitada à área útil */
+.painel-camada {
+  position: absolute;
+  inset: 0;
+}
+
 .notch-painel .painel-modulo {
-  width: var(--largura-aberto);
-  height: min(330px, calc(100vh - var(--barra-aberta) - 25px));
+  width: 100%;
+  height: 100%;
+}
+
+/* troca de painel: o novo entra pelo lado da aba escolhida (--d = 1 ou -1) */
+.painel-camada.entrando {
+  animation: painel-entra 0.36s var(--curva) both;
+}
+
+.painel-camada.saindo {
+  pointer-events: none;
+  animation: painel-sai 0.2s ease-in both;
+}
+
+@keyframes painel-entra {
+  from {
+    opacity: 0;
+    transform: translateX(calc(var(--d) * 26px));
+  }
+}
+
+@keyframes painel-sai {
+  to {
+    opacity: 0;
+    transform: translateX(calc(var(--d) * -26px));
+  }
+}
+
+/* ---------- microanimações iguais em todos os módulos ----------
+   Clique: leve escala (só transform). O brilho de hover fica em cada card. */
+.notch-painel :is(.botao, .botao-energia, .botao-quadrado, .botao-mudo, .tecla, .controle, .atalho, .vento):not(:disabled):active {
+  scale: 0.96;
+}
+
+/* ---------- reduzir animações (Windows ou preferência do Nexo) ---------- */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --duracao-mola: 0.01ms;
+  }
+}
+
+:root.sem-animacao {
+  --duracao-mola: 0.01ms;
+}
+
+:root.sem-animacao *,
+:root.sem-animacao *::before,
+:root.sem-animacao *::after {
+  transition-duration: 0.01ms !important;
+  animation-duration: 0.01ms !important;
 }

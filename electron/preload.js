@@ -22,6 +22,7 @@ contextBridge.exposeInMainWorld('nexo', {
   app: {
     sair: () => ipcRenderer.send('app:sair'),
     abrirWebFoco: () => ipcRenderer.send('app:abrir-web-foco'),
+    configuracoes: (secao) => ipcRenderer.send('config:abrir', secao),
     notificar: (titulo, corpo) => ipcRenderer.send('notificar', titulo, corpo),
     loginGoogle: (url) => ipcRenderer.invoke('auth:google', url),
   },
@@ -38,6 +39,7 @@ contextBridge.exposeInMainWorld('nexo', {
     lista: () => ipcRenderer.invoke('sistema:lista'),
     icones: () => ipcRenderer.invoke('sistema:icones'),
     aoMudarIcone: (callback) => ouvir('sistema:icone', callback),
+    aoMudarLista: (callback) => ouvir('sistema:mudou', callback),
     abrirSite: (id) => ipcRenderer.invoke('sistema:abrir-site', id),
     abrirApp: (id) => ipcRenderer.invoke('sistema:abrir-app', id),
     pesquisar: (onde, termo) => ipcRenderer.invoke('sistema:pesquisar', onde, termo),
@@ -50,6 +52,22 @@ contextBridge.exposeInMainWorld('nexo', {
   preferencias: {
     todas: () => ipcRenderer.invoke('preferencias:todas'),
     definir: (chave, valor) => ipcRenderer.invoke('preferencias:definir', chave, valor),
+    aoMudar: (callback) => ouvir('preferencias:mudou', callback),
+  },
+  // só a janela de Configurações usa
+  config: {
+    estado: () => ipcRenderer.invoke('config:estado'),
+    iniciarComWindows: (ligado) => ipcRenderer.invoke('config:iniciar-com-windows', ligado),
+    abrirPasta: () => ipcRenderer.invoke('config:abrir-pasta'),
+    abrirGithub: () => ipcRenderer.invoke('config:abrir-github'),
+    reiniciarServidores: () => ipcRenderer.invoke('config:reiniciar-servidores'),
+    sistemaLista: () => ipcRenderer.invoke('config:sistema-lista'),
+    sistemaSalvar: (lista) => ipcRenderer.invoke('config:sistema-salvar', lista),
+    programas: () => ipcRenderer.invoke('config:programas'),
+    escolherExe: () => ipcRenderer.invoke('config:escolher-exe'),
+    iconePrevia: (tipo, item) => ipcRenderer.invoke('config:icone-previa', tipo, item),
+    musicaPerfil: () => ipcRenderer.invoke('config:musica-perfil'),
+    aoMudarSecao: (callback) => ouvir('config:secao', callback),
   },
   assistente: {
     status: () => ipcRenderer.invoke('assistente:status'),

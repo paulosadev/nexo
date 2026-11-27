@@ -162,11 +162,6 @@ select:focus {
   font-size: 13px;
 }
 
-/* permite animar width/height de/para auto e fit-content (o notch cresce a partir do tamanho natural) */
-:root {
-  interpolate-size: allow-keywords;
-}
-
 .link.bloco {
   display: block;
   margin-top: 8px;

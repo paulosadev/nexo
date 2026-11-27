@@ -22,6 +22,7 @@ const { ID } = require('./sistema-lista');
 const { Musica } = require('./musica');
 const { Preferencias } = require('./preferencias');
 const { Icones } = require('./icones');
+const { registrarConfiguracoes } = require('./configuracoes');
 
 // A janela tem SEMPRE o tamanho do maior painel e fica colada no topo (y da
 // área útil do monitor principal), centralizada. Recolhida, só a barra recebe
@@ -32,7 +33,7 @@ const { Icones } = require('./icones');
 const JANELA = { largura: 820, altura: 420 };
 const ALTURA_MINIMA = 300;
 const URL_WEB_FOCO = 'https://focoaprova.vercel.app';
-const ATALHO = 'CommandOrControl+Shift+Space';
+const ATALHO_CONFIG = 'CommandOrControl+Shift+,'; // abre as Configurações
 const MODULOS = ['foco', 'casa', 'musica', 'sistema']; // ids válidos vindos da interface
 const ICONE = path.join(__dirname, '..', 'build', 'icon.png');
 const ICONE_TRAY = path.join(__dirname, '..', 'build', 'tray.png');
@@ -97,9 +98,6 @@ ipcMain.handle('casa:ir', (_e, id, comando) => {
 // %APPDATA%\Nexo\sistema.json: a lista liberada de sites e programas
 const preferencias = new Preferencias(PASTA_NEXO);
 ipcMain.handle('preferencias:todas', () => ({ ok: true, dados: preferencias.todas() }));
-ipcMain.handle('preferencias:definir', (_e, chave, valor) =>
-  preferencias.definir(String(chave), valor) ? { ok: true, dados: preferencias.todas() } : { ok: false, erro: 'Preferência inválida' },
-);
 
 const sistema = new Sistema({
   contarTelas: () => screen.getAllDisplays().length,
@@ -151,7 +149,7 @@ ipcMain.handle('sistema:icones', () => {
       if (icones.precisaAtualizar(tipo, item)) {
         icones
           .atualizar(tipo, item)
-          .then((r) => enviar('sistema:icone', { tipo, id: item.id, ...r }))
+          .then((r) => enviarTodos('sistema:icone', { tipo, id: item.id, ...r }))
           .catch(() => {});
       }
     }
@@ -219,8 +217,9 @@ ipcMain.handle('musica:conectar', async () => {
   setExpandida(true, 'musica');
   return r;
 });
-ipcMain.handle('musica:desconectar', async () => {
-  const { response } = await dialog.showMessageBox(janela, {
+ipcMain.handle('musica:desconectar', async (e) => {
+  // o diálogo abre na janela que pediu (pílula ou Configurações)
+  const { response } = await dialog.showMessageBox(BrowserWindow.fromWebContents(e.sender) ?? janela, {
     type: 'question',
     buttons: ['Desconectar', 'Cancelar'],
     defaultId: 1,
@@ -279,14 +278,70 @@ ipcMain.handle('musica:volume', (_e, nivel) =>
 );
 
 // ------------------------------------------------------------------ janela
+// dev: pelo Vite; instalado: dist/ (index.html é a pílula, configuracoes.html a janela de Configurações)
+function carregarPagina(alvo, arquivo, busca = '') {
+  if (process.env.VITE_DEV_SERVER_URL) alvo.loadURL(`${process.env.VITE_DEV_SERVER_URL}/${arquivo}${busca}`);
+  else alvo.loadFile(path.join(__dirname, '..', 'dist', arquivo), { search: busca.replace(/^\?/, '') });
+}
+
+// pílula e Configurações
+function enviarTodos(canal, ...args) {
+  for (const w of BrowserWindow.getAllWindows()) if (!w.isDestroyed()) w.webContents.send(canal, ...args);
+}
+
+// atalho global da pílula (configurável); se o novo não registrar, fica o antigo
+let atalhoAtual = null;
+function registrarAtalho(acelerador) {
+  if (acelerador === atalhoAtual) return { ok: true };
+  try {
+    if (!globalShortcut.register(acelerador, () => alternarModulo(moduloAtivo))) {
+      return { ok: false, erro: 'Esse atalho já está em uso por outro programa.' };
+    }
+  } catch {
+    return { ok: false, erro: 'Atalho inválido.' };
+  }
+  if (atalhoAtual) globalShortcut.unregister(atalhoAtual);
+  atalhoAtual = acelerador;
+  return { ok: true };
+}
+
+const configuracoes = registrarConfiguracoes({
+  preferencias,
+  sistema,
+  casa,
+  assistente,
+  musica,
+  icones,
+  icone: ICONE,
+  pastaNexo: PASTA_NEXO,
+  preload: path.join(__dirname, 'preload.js'),
+  carregarPagina,
+  enviarTodos,
+  aplicarPreferencia: (chave, valor) => {
+    if (chave === 'atalho') return registrarAtalho(valor);
+    if (chave === 'monitor') reposicionar();
+    return { ok: true };
+  },
+});
+
 function enviar(canal, ...args) {
   if (janelaViva()) janela.webContents.send(canal, ...args);
 }
 
 // sempre o monitor principal, no topo da área útil (y = 0 com a barra de
 // tarefas embaixo; se ela estiver em cima, a pílula pendura logo abaixo dela)
+// a tela escolhida nas Configurações; se ela não estiver conectada, a principal
+function telaDaPilula() {
+  const escolhida = preferencias.obter('monitor');
+  if (escolhida !== 'principal') {
+    const tela = screen.getAllDisplays().find((d) => String(d.id) === escolhida);
+    if (tela) return tela;
+  }
+  return screen.getPrimaryDisplay();
+}
+
 function limitesNoTopo() {
-  const { workArea } = screen.getPrimaryDisplay();
+  const { workArea } = telaDaPilula();
   const altura = Math.max(Math.min(JANELA.altura, workArea.height), ALTURA_MINIMA);
   const largura = Math.min(JANELA.largura, workArea.width); // tela estreita: o painel encolhe (CSS usa 100vw)
   return {
@@ -408,8 +463,7 @@ function criarJanela() {
   garantirNoTopo();
   deixarCliquePassar(true);
 
-  if (process.env.VITE_DEV_SERVER_URL) janela.loadURL(process.env.VITE_DEV_SERVER_URL);
-  else janela.loadFile(path.join(__dirname, '..', 'dist', 'index.html'));
+  carregarPagina(janela, 'index.html');
 
   // links externos nunca abrem dentro do app
   janela.webContents.setWindowOpenHandler(({ url }) => {
@@ -458,6 +512,7 @@ function montarMenu() {
     { label: 'Abrir Sistema', click: () => setExpandida(true, 'sistema') },
     { label: 'Abrir FocoAprova na web', click: () => shell.openExternal(URL_WEB_FOCO) },
     { type: 'separator' },
+    { label: 'Configurações…', accelerator: ATALHO_CONFIG, click: () => configuracoes.abrir() },
     {
       label: 'Mostrar barra no topo',
       type: 'checkbox',
@@ -510,7 +565,10 @@ function notificar(titulo, corpo) {
   aviso.on('failed', (_ev, erro) => console.warn('Notificação falhou:', erro));
   aviso.show();
 }
-ipcMain.on('notificar', (_e, titulo, corpo) => notificar(titulo, corpo));
+// notificações do Foco (Pomodoro): respeitam a opção das Configurações
+ipcMain.on('notificar', (_e, titulo, corpo) => {
+  if (preferencias.obter('notificacoesFoco')) notificar(titulo, corpo);
+});
 
 // ------------------------------------------------------------------ ciclo de vida
 app.on('second-instance', () => {
@@ -533,8 +591,12 @@ app.whenReady().then(() => {
   screen.on('display-added', reposicionar);
   screen.on('display-removed', reposicionar);
 
-  if (!globalShortcut.register(ATALHO, () => alternarModulo(moduloAtivo))) {
-    console.warn('Não consegui registrar o atalho', ATALHO);
+  const r = registrarAtalho(preferencias.obter('atalho'));
+  if (!r.ok) console.warn('Não consegui registrar o atalho', preferencias.obter('atalho'), r.erro);
+  try {
+    globalShortcut.register(ATALHO_CONFIG, () => configuracoes.abrir());
+  } catch {
+    /* sem o atalho, as Configurações abrem pela bandeja e pela engrenagem */
   }
 
   // só em dev: teste automático do ciclo de vida (abre, espera, fecha pelo caminho normal)

@@ -53,6 +53,9 @@ export function useSistema({ painelAberto }) {
     if (painelAberto) carregarLista();
   }, [painelAberto, carregarLista]);
 
+  // a lista foi salva pelo editor das Configurações
+  useEffect(() => window.nexo?.sistema?.aoMudarLista?.(carregarLista), [carregarLista]);
+
   // ícones originais: o cache chega na hora; os que forem baixados chegam por evento
   const assinaturaLista = lista ? JSON.stringify([lista.sites.map((s) => s.id), lista.apps.map((a) => a.id)]) : '';
   useEffect(() => {

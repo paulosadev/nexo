@@ -13,11 +13,22 @@ import {
   IconeQuente,
   IconeSetas,
   IconeTomada,
+  IconeTv,
   IconeVentilar,
   IconeVoltar,
 } from '../../core/icones';
 
 const ICONES = { light: IconeLampada, switch: IconeTomada, cloud_ac: IconeAr, ir_remote: IconeProjetor };
+// ícone escolhido nas Configurações (casaApelidos)
+export const ICONES_ESCOLHA = {
+  lampada: IconeLampada,
+  tomada: IconeTomada,
+  ventilador: IconeVentilar,
+  ar: IconeAr,
+  projetor: IconeProjetor,
+  tv: IconeTv,
+  energia: IconeEnergia,
+};
 const POWER_IR = ['Power', 'PowerOn', 'PowerOff'];
 
 // modos do ar como ícones (o rótulo vai no title/aria-label)
@@ -132,7 +143,7 @@ function Aparelho({ aparelho: d, ocupado, erro, onAlternar, onComando }) {
   if (d.tipo === 'cloud_ac') miolo = <ControlesAr aparelho={d} ocupado={ocupado} onComando={onComando} />;
   else if (d.tipo === 'ir_remote') miolo = <ControlesIR aparelho={d} ocupado={ocupado} onComando={onComando} />;
   else {
-    const Icone = ICONES[d.tipo] ?? IconeEnergia;
+    const Icone = ICONES_ESCOLHA[d.icone] ?? ICONES[d.tipo] ?? IconeEnergia;
     miolo = (
       <div className="aparelho-miolo">
         <span className="aparelho-icone" aria-hidden="true">

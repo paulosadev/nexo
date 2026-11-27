@@ -1,9 +1,20 @@
+import { useEffect } from 'react';
 import { MODULOS } from './core/modulos';
 import { useJanela } from './core/useJanela';
+import { usePreferencias } from './core/usePreferencias';
 import Notch from './core/Notch';
+
+// o que cada opção de "o que mostrar na pílula fechada" deixa aparecer
+const NA_PILULA = {
+  ambos: ['foco', 'musica'],
+  timer: ['foco'],
+  musica: ['musica'],
+  nada: [],
+};
 
 export default function App() {
   const janela = useJanela();
+  const prefs = usePreferencias();
 
   // MODULOS é uma lista fixa, então os hooks são chamados sempre na mesma ordem
   const estados = {};
@@ -11,5 +22,17 @@ export default function App() {
     estados[m.id] = m.usarEstado({ painelAberto: janela.expandida && janela.modulo === m.id });
   }
 
-  return <Notch modulos={MODULOS} estados={estados} janela={janela} />;
+  // reduzir animações: a preferência do Nexo soma com a do Windows (prefers-reduced-motion)
+  useEffect(() => {
+    document.documentElement.classList.toggle('sem-animacao', !!prefs.reduzirAnimacoes);
+  }, [prefs.reduzirAnimacoes]);
+
+  // ordem das abas e quais indicadores aparecem na pílula fechada (só exibição)
+  const permitidos = NA_PILULA[prefs.pilulaMostra] ?? NA_PILULA.ambos;
+  const modulos = prefs.ordemAbas
+    .map((id) => MODULOS.find((m) => m.id === id))
+    .filter(Boolean)
+    .map((m) => (m.Indicador && !permitidos.includes(m.id) ? { ...m, Indicador: null } : m));
+
+  return <Notch modulos={modulos} estados={estados} janela={janela} />;
 }

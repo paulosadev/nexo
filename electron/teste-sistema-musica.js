@@ -287,6 +287,11 @@ async function testarBloqueio() {
     confere(!p.definir('duplicarAoBloquear', 'sim') && !p.definir('qualquer', true), 'recusa tipo errado e chave desconhecida');
     fs.writeFileSync(path.join(pasta, 'preferencias.json'), '{"duplicarAoBloquear": "x", "extra": 1}');
     confere(new Preferencias(pasta).obter('duplicarAoBloquear') === true && !('extra' in new Preferencias(pasta).todas()), 'arquivo editado com lixo volta ao padrão');
+    confere(p.definir('atalho', 'CommandOrControl+Alt+N') && !p.definir('atalho', 'N') && !p.definir('atalho', 'Shift+Shift+A') && !p.definir('atalho', 'Ctrl+&& calc'), 'atalho: precisa de modificador e tecla válida');
+    confere(p.definir('ordemAbas', ['sistema', 'foco', 'casa', 'musica']) && !p.definir('ordemAbas', ['foco', 'foco', 'casa', 'musica']) && !p.definir('ordemAbas', ['foco']), 'ordem das abas: só permutações dos módulos');
+    confere(p.definir('casaApelidos', { abc_1: { nome: 'Luz do quarto', icone: 'lampada' } }) && !p.definir('casaApelidos', { 'x y': { nome: 'a' } }) && !p.definir('casaApelidos', { a: { icone: '<svg>' } }), 'apelidos da Casa validados');
+    confere(!p.definir('pilulaMostra', 'tudo') && p.definir('pilulaMostra', 'timer'), 'pílula mostra: só opções conhecidas');
+    confere(p.definir('monitor', '2528732444') && !p.definir('monitor', '../x'), 'monitor: principal ou id numérico');
   } finally {
     fs.rmSync(pasta, { recursive: true, force: true });
   }

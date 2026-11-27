@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { registrarAcao } from '../../core/acoes';
 import { casaApi } from './api';
+import { usePreferencias } from '../../core/usePreferencias';
 
 const ATUALIZAR_ABERTO_MS = 4000; // o servidor responde do cache, então é barato
 const ERRO_SOME_MS = 6000;
@@ -77,10 +78,21 @@ export function useCasa({ painelAberto }) {
 
   useEffect(() => () => Object.values(timersErro.current).forEach(clearTimeout), []);
 
+  // nome e ícone escolhidos nas Configurações (não mexem no devices.json)
+  const { casaApelidos } = usePreferencias();
+  const comApelidos = useMemo(
+    () =>
+      dispositivos?.map((d) => {
+        const a = casaApelidos[d.id];
+        return a ? { ...d, nome: a.nome ?? d.nome, icone: a.icone ?? null } : d;
+      }) ?? null,
+    [dispositivos, casaApelidos],
+  );
+
   return {
     status,
     online,
-    dispositivos,
+    dispositivos: comApelidos,
     erroLista,
     pendentes,
     errosAparelho,

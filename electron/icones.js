@@ -134,6 +134,7 @@ function listarPacotes() {
   if (!pacotes) {
     pacotes = new Promise((resolve) => {
       const script =
+        '[Console]::OutputEncoding = [System.Text.Encoding]::UTF8; ' +
         'Get-AppxPackage | Select-Object PackageFamilyName, InstallLocation | ConvertTo-Json -Compress';
       execFile(POWERSHELL, ['-NoProfile', '-NonInteractive', '-Command', script], { windowsHide: true, timeout: 30000, maxBuffer: 8 * 1024 * 1024 }, (erro, stdout) => {
         try {

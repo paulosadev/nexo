@@ -6,7 +6,8 @@ const CHAVE_CONFIG = 'fa:config';
 const CHAVE_TIMER = 'fa:timer';
 const CHAVE_PENDENTES = 'fa:pendentes';
 
-const CONFIG_PADRAO = {
+export const CHAVE_CONFIG_POMODORO = 'fa:config';
+export const CONFIG_PADRAO = {
   focoMin: 50,
   pausaMin: 10,
   pausaLongaMin: 20,
@@ -93,6 +94,24 @@ export function usePomodoro(session, aoSalvarSessao) {
   const finalizandoRef = useRef(false);
 
   useEffect(() => salvar(CHAVE_CONFIG, config), [config]);
+
+  // tempos mudados na janela de Configurações (mesma origem, outro processo):
+  // o evento "storage" chega aqui e o timer parado no início já reflete o novo tempo
+  const configRef = useRef(config);
+  configRef.current = config;
+  useEffect(() => {
+    const aoMudar = (e) => {
+      if (e.key !== CHAVE_CONFIG || !e.newValue) return;
+      const nova = ler(CHAVE_CONFIG, CONFIG_PADRAO);
+      const antiga = configRef.current;
+      setConfig(nova);
+      setTimer((t) =>
+        !t.rodando && t.restante === duracaoDoModo(t.modo, antiga) ? { ...t, restante: duracaoDoModo(t.modo, nova) } : t,
+      );
+    };
+    window.addEventListener('storage', aoMudar);
+    return () => window.removeEventListener('storage', aoMudar);
+  }, []);
   useEffect(() => salvar(CHAVE_TIMER, timer), [timer]);
 
   useEffect(() => {
