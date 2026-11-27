@@ -69,14 +69,20 @@ export function useBiblioteca(ativa) {
 // faixas de um item aberto
 export function useItem(item) {
   const [faixas, setFaixas] = useState(null);
+  const [restrito, setRestrito] = useState(false);
   const [erro, setErro] = useState(null);
   useEffect(() => {
     if (!item) return;
     setFaixas(null);
+    setRestrito(false);
     setErro(null);
     ponte()
       ?.abrirItem(item.tipo, item.id)
-      .then((r) => (r.ok ? setFaixas(r.dados.faixas) : setErro(r.erro)));
+      .then((r) => {
+        if (!r.ok) return setErro(r.erro);
+        setFaixas(r.dados.faixas);
+        setRestrito(!!r.dados.restrito);
+      });
   }, [item]);
-  return { faixas, erro };
+  return { faixas, restrito, erro };
 }

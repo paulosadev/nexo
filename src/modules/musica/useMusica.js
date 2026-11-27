@@ -232,6 +232,7 @@ export function useMusica({ painelAberto }) {
     corCapa,
     aSeguir,
     recarregarSituacao: carregarSituacao,
+    mostrarErro,
     recemPausado,
     erro,
     ocupado,

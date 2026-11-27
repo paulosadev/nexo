@@ -238,10 +238,66 @@ ipcMain.handle('musica:desconectar', async (e) => {
   return { ok: true };
 });
 ipcMain.handle('musica:estado', () => naMusica(() => musica.estado()));
-ipcMain.handle('musica:tocar', (_e, pedido) => {
+// "Buscas recentes": as buscas feitas pelo Nexo (texto e voz) que tocaram algo.
+// Só no PC: %APPDATA%\Nexo\musica\buscas.json, no máximo 10.
+const ARQ_BUSCAS = path.join(PASTA_NEXO, 'musica', 'buscas.json');
+function lerBuscas() {
+  try {
+    const l = JSON.parse(fs.readFileSync(ARQ_BUSCAS, 'utf8'));
+    return Array.isArray(l) ? l.slice(0, 10) : [];
+  } catch {
+    return [];
+  }
+}
+function salvarBuscas(lista) {
+  fs.mkdirSync(path.dirname(ARQ_BUSCAS), { recursive: true });
+  fs.writeFileSync(ARQ_BUSCAS, JSON.stringify(lista.slice(0, 10), null, 2));
+}
+function registrarBusca(termo, r) {
+  const chave = termo.trim().toLowerCase();
+  const nova = { termo: termo.trim().slice(0, 200), em: Date.now(), resultado: { nome: r.nome, artista: r.artista, tipo: r.tipo, uri: r.uri, album: r.album, capa: r.capa } };
+  salvarBuscas([nova, ...lerBuscas().filter((b) => b.termo.toLowerCase() !== chave)]);
+}
+
+ipcMain.handle('musica:tocar', async (_e, pedido) => {
   const busca = typeof pedido?.busca === 'string' ? pedido.busca : '';
   const tipo = TIPOS_BUSCA.has(pedido?.tipo) ? pedido.tipo : 'track';
-  return naMusica(() => musica.tocar({ busca, tipo }));
+  const r = await naMusica(() => musica.tocar({ busca, tipo }));
+  if (r.ok && r.dados?.uri) registrarBusca(busca, r.dados);
+  return r;
+});
+ipcMain.handle('musica:buscas', () => ({ ok: true, dados: lerBuscas() }));
+// excluir pede confirmação (padrão do app para qualquer exclusão)
+async function confirmar(e, mensagem, detalhe, botao = 'Remover') {
+  const { response } = await dialog.showMessageBox(BrowserWindow.fromWebContents(e.sender) ?? janela, {
+    type: 'question',
+    buttons: [botao, 'Cancelar'],
+    defaultId: 1,
+    cancelId: 1,
+    message: mensagem,
+    detail: detalhe,
+  });
+  return response === 0;
+}
+ipcMain.handle('musica:remover-busca', async (e, termo) => {
+  const lista = lerBuscas();
+  const item = lista.find((b) => b.termo === termo);
+  if (!item) return { ok: false, erro: 'Busca não encontrada' };
+  if (!(await confirmar(e, `Remover "${item.termo}" das buscas recentes?`, 'Só some do histórico do Nexo.'))) return { ok: false, cancelado: true };
+  salvarBuscas(lista.filter((b) => b !== item));
+  return { ok: true, dados: lerBuscas() };
+});
+ipcMain.handle('musica:limpar-buscas', async (e) => {
+  if (!lerBuscas().length) return { ok: true, dados: [] };
+  if (!(await confirmar(e, 'Limpar todas as buscas recentes?', 'O histórico de buscas do Nexo será apagado.', 'Limpar tudo'))) return { ok: false, cancelado: true };
+  salvarBuscas([]);
+  return { ok: true, dados: [] };
+});
+ipcMain.handle('musica:tocadas-recentemente', () => naMusica(() => musica.tocadasRecentemente()));
+const URI_TOCAVEL = /^spotify:(track|episode|album|playlist|artist|show):[A-Za-z0-9]{1,64}$/;
+ipcMain.handle('musica:tocar-uri', (_e, uri, album) => {
+  if (!URI_TOCAVEL.test(String(uri)) || (album != null && !/^spotify:album:[A-Za-z0-9]{1,64}$/.test(String(album)))) return { ok: false, erro: 'Pedido inválido' };
+  return naMusica(() => musica.tocarUri(uri, album ?? null));
 });
 ipcMain.handle('musica:continuar', () => naMusica(() => musica.continuar()));
 ipcMain.handle('musica:pausar', () => naMusica(() => musica.pausar()));

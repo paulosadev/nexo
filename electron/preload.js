@@ -92,6 +92,11 @@ contextBridge.exposeInMainWorld('nexo', {
     aoMudarBiblioteca: (callback) => ouvir('musica:biblioteca', callback),
     abrirItem: (tipo, id) => ipcRenderer.invoke('musica:abrir-item', tipo, id),
     tocarItem: (pedido) => ipcRenderer.invoke('musica:tocar-item', pedido),
+    buscas: () => ipcRenderer.invoke('musica:buscas'),
+    removerBusca: (termo) => ipcRenderer.invoke('musica:remover-busca', termo),
+    limparBuscas: () => ipcRenderer.invoke('musica:limpar-buscas'),
+    tocadasRecentemente: () => ipcRenderer.invoke('musica:tocadas-recentemente'),
+    tocarUri: (uri, album) => ipcRenderer.invoke('musica:tocar-uri', uri, album),
     corDaCapa: (url) => ipcRenderer.invoke('musica:cor-da-capa', url),
   },
 });

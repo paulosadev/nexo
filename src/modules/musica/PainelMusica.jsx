@@ -11,6 +11,7 @@ import {
   IconeVolume,
 } from '../../core/icones';
 import BarraProgresso, { formatarTempo } from './BarraProgresso';
+import BuscaMusica from './BuscaMusica';
 import { FILTROS, useBiblioteca, useItem } from './useBiblioteca';
 
 const capaValida = (url) => !!url && /^(https:\/\/|data:image\/)/.test(url);
@@ -66,7 +67,7 @@ function Moldura({ estado, conteudo, titulo = 'Música', subtitulo, voltar, dire
           {erro && <p className="sistema-status aviso-erro">{erro}</p>}
           {direita ??
             (conectado ? (
-              <BuscaSpotify estado={estado} />
+              <BuscaMusica estado={estado} />
             ) : (
               <p className="casa-status status-parado">
                 <span className="casa-status-ponto" aria-hidden="true" />
@@ -77,29 +78,6 @@ function Moldura({ estado, conteudo, titulo = 'Música', subtitulo, voltar, dire
       </header>
       <main className="casa-conteudo musica-vista">{conteudo}</main>
     </div>
-  );
-}
-
-// busca no catálogo (tocar algo que não está na biblioteca)
-function BuscaSpotify({ estado }) {
-  const [termo, setTermo] = useState('');
-  return (
-    <form
-      className="busca-pilula"
-      onSubmit={(e) => {
-        e.preventDefault();
-        if (termo.trim() && estado.ocupado !== 'tocar') estado.tocar(termo.trim(), 'track').then((r) => r?.ok && setTermo(''));
-      }}
-    >
-      <IconeBusca tamanho={13} />
-      <input
-        value={termo}
-        onChange={(e) => setTermo(e.target.value)}
-        placeholder={estado.ocupado === 'tocar' ? 'Procurando…' : 'Tocar no Spotify…'}
-        maxLength={200}
-        aria-label="Buscar e tocar no Spotify"
-      />
-    </form>
   );
 }
 
@@ -297,7 +275,7 @@ function Biblioteca({ estado, aoVoltar, aoAbrir }) {
 }
 
 function ItemAberto({ estado, item, aoVoltar }) {
-  const { faixas, erro } = useItem(item);
+  const { faixas, restrito, erro } = useItem(item);
   const b = useBiblioteca(false);
   const [falha, setFalha] = useState(null);
   const tocar = async (aPartirDe = null) => {
@@ -317,7 +295,7 @@ function ItemAberto({ estado, item, aoVoltar }) {
         <div className="item-aberto">
           <section className="musica-card item-capa">
             <CapaItem item={item} tamanho={150} />
-            <button className="botao-energia ativo" onClick={() => tocar()} disabled={!faixas?.length && item.tipo !== 'artista'}>
+            <button className="botao-energia ativo" onClick={() => tocar()} disabled={!faixas && !erro}>
               <IconePlay tamanho={13} />
               Tocar
             </button>
@@ -325,6 +303,11 @@ function ItemAberto({ estado, item, aoVoltar }) {
           <ol className="item-faixas">
             {!faixas && !erro && <li className="dica">Carregando…</li>}
             {erro && <li className="dica">{erro}</li>}
+            {restrito && (
+              <li className="item-restrito">
+                O Spotify só mostra as faixas das suas próprias playlists para apps pessoais. Dá para tocar do começo pelo botão ao lado.
+              </li>
+            )}
             {faixas?.map((f, i) => (
               <li key={`${f.uri}-${i}`}>
                 <button className={f.nome === atual ? 'faixa atual' : 'faixa'} onClick={() => tocar(f.uri)} title={`Tocar a partir de ${f.nome}`}>

@@ -23,6 +23,7 @@ const ESCOPOS = [
   'playlist-read-private',
   'user-library-read', // Sua Biblioteca: curtidas, álbuns, podcasts e episódios salvos
   'user-follow-read', // Sua Biblioteca: artistas que você segue
+  'user-read-recently-played', // busca: "Tocadas recentemente"
 ].join(' ');
 const CONTAS = 'https://accounts.spotify.com';
 const API = 'https://api.spotify.com/v1';
@@ -353,7 +354,7 @@ class Musica {
       const n = normalizar(termo);
       const minhas = await this.minhasPlaylists();
       const p = minhas.find((x) => normalizar(x.name) === n) ?? minhas.find((x) => normalizar(x.name).includes(n));
-      if (p) alvo = { uri: p.uri, nome: p.name, tipo };
+      if (p) alvo = { uri: p.uri, nome: p.name, tipo, capa: menorCapa(p.images) };
     }
     if (!alvo) {
       // sem market=from_token: exigiria o escopo user-read-private (o país da conta já vale)
@@ -361,7 +362,7 @@ class Musica {
       const item = (r?.[`${tipo}s`]?.items ?? []).find(Boolean);
       if (!item) throw new ErroSpotify(`Não achei "${termo}" no Spotify.`);
       const artista = item.artists?.[0]?.name;
-      alvo = { uri: item.uri, nome: item.name, artista, tipo, album: item.album?.uri ?? null };
+      alvo = { uri: item.uri, nome: item.name, artista, tipo, album: item.album?.uri ?? null, capa: menorCapa(item.album?.images ?? item.images) };
     }
 
     const dispositivo = await this.garantirDispositivo();
@@ -371,7 +372,7 @@ class Musica {
     else if (alvo.album) corpo = { context_uri: alvo.album, offset: { uri: alvo.uri } };
     else corpo = { uris: [alvo.uri] };
     await this.api('PUT', '/me/player/play', { query: { device_id: dispositivo }, corpo });
-    return { nome: alvo.nome, artista: alvo.artista ?? null, tipo };
+    return { nome: alvo.nome, artista: alvo.artista ?? null, tipo, uri: alvo.uri, album: alvo.album ?? null, capa: alvo.capa ?? null };
   }
 
   async continuar() {
@@ -504,11 +505,19 @@ class Musica {
     if (tipo === 'episodios') return { faixas: (await this.todas('/me/episodes', {}, 'items', 100)).map((x) => faixa(x.episode)).filter(Boolean) };
     if (tipo === 'playlist') {
       // o endpoint novo é /items; contas antigas ainda respondem em /tracks
+      // Apps em modo de desenvolvimento só leem as faixas das playlists do próprio
+      // usuário; nas de outras pessoas o Spotify responde 403 (tocar funciona).
       let itens;
       try {
         itens = await this.todas(`/playlists/${id}/items`, {}, 'items', 300);
-      } catch {
-        itens = await this.todas(`/playlists/${id}/tracks`, {}, 'items', 300);
+      } catch (e) {
+        if (e.status === 403) return { faixas: [], restrito: true };
+        try {
+          itens = await this.todas(`/playlists/${id}/tracks`, {}, 'items', 300);
+        } catch (e2) {
+          if (e2.status === 403) return { faixas: [], restrito: true };
+          throw e2;
+        }
       }
       return { faixas: itens.map((x) => faixa(x.item ?? x.track)).filter(Boolean) };
     }
@@ -517,8 +526,10 @@ class Musica {
       return { faixas: (await this.todas(`/albums/${id}/tracks`, {}, 'items', 200)).map((t) => faixa(t, { capa: menorCapa(a?.images) })).filter(Boolean) };
     }
     if (tipo === 'artista') {
-      const r = await this.api('GET', `/artists/${id}/top-tracks`, { query: { market: this.mercado } });
-      return { faixas: (r?.tracks ?? []).map((t) => faixa(t)).filter(Boolean) };
+      // "top músicas" é bloqueado para apps pessoais: usa a busca por artista
+      const a = await this.api('GET', `/artists/${id}`);
+      const r = await this.api('GET', '/search', { query: { q: `artist:"${String(a?.name ?? '').replace(/"/g, '')}"`, type: 'track', limit: 10 } });
+      return { faixas: (r?.tracks?.items ?? []).filter((t) => t?.artists?.some((x) => x.id === id)).map((t) => faixa(t)) };
     }
     if (tipo === 'podcast') return { faixas: (await this.todas(`/shows/${id}/episodes`, {}, 'items', 100)).map((e) => faixa(e)).filter(Boolean) };
     throw new ErroSpotify('Item desconhecido.');
@@ -534,6 +545,29 @@ class Musica {
     else corpo = { context_uri: uri };
     if (aPartirDe) corpo.offset = { uri: aPartirDe };
     if (!corpo.context_uri && !corpo.uris?.length) throw new ErroSpotify('Nada para tocar aqui.');
+    await this.api('PUT', '/me/player/play', { query: { device_id: dispositivo }, corpo });
+  }
+
+  // "Tocadas recentemente" (as buscas recentes do app não são expostas pela API)
+  async tocadasRecentemente() {
+    const r = await this.api('GET', '/me/player/recently-played', { query: { limit: 30 } });
+    const vistos = new Set();
+    const lista = [];
+    for (const { track: t } of r?.items ?? []) {
+      if (!t?.uri || vistos.has(t.uri)) continue;
+      vistos.add(t.uri);
+      lista.push({ uri: t.uri, nome: t.name, artista: (t.artists ?? []).map((a) => a.name).join(', '), capa: menorCapa(t.album?.images), album: t.album?.uri ?? null, tipo: 'track' });
+      if (lista.length >= 10) break;
+    }
+    return lista;
+  }
+
+  // toca um resultado conhecido (busca recente ou tocada recentemente)
+  async tocarUri(uri, album = null) {
+    const dispositivo = await this.garantirDispositivo();
+    let corpo;
+    if (/^spotify:(track|episode):/.test(uri)) corpo = album ? { context_uri: album, offset: { uri } } : { uris: [uri] };
+    else corpo = { context_uri: uri };
     await this.api('PUT', '/me/player/play', { query: { device_id: dispositivo }, corpo });
   }
 }

@@ -426,6 +426,135 @@
   scale: 0.92;
 }
 
+/* busca com "Buscas recentes" e "Tocadas recentemente" (mesmo estilo da biblioteca) */
+.busca-musica {
+  position: relative;
+}
+
+.busca-suspensa {
+  position: absolute;
+  top: 38px;
+  right: 0;
+  z-index: 5;
+  width: 520px;
+  max-height: 262px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+  padding: 12px;
+  border-radius: 16px;
+  background: #0b1118;
+  border: 1px solid rgba(155, 203, 255, 0.14);
+  box-shadow: 0 24px 44px -18px rgba(0, 0, 0, 0.95);
+  animation: busca-abre 0.22s var(--curva) both;
+}
+
+@keyframes busca-abre {
+  from {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.98);
+  }
+}
+
+.busca-suspensa section {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.busca-suspensa header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 4px;
+  font-size: 12.5px;
+}
+
+.busca-suspensa ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  overflow-y: auto;
+}
+
+.busca-suspensa ul::-webkit-scrollbar {
+  width: 4px;
+}
+
+.busca-suspensa ul::-webkit-scrollbar-thumb {
+  background: #223040;
+  border-radius: 2px;
+}
+
+.busca-suspensa li {
+  position: relative;
+}
+
+.busca-suspensa .biblioteca-item {
+  height: 50px;
+  padding: 6px 32px 6px 6px;
+  background: transparent;
+}
+
+.busca-suspensa .biblioteca-item:hover {
+  background: #131c25;
+}
+
+.busca-suspensa .dica {
+  margin: 4px;
+}
+
+.busca-remover,
+.busca-play {
+  position: absolute;
+  right: 6px;
+  top: 50%;
+  width: 24px;
+  height: 24px;
+  margin-top: -12px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--texto2);
+  font-size: 17px;
+  line-height: 1;
+  opacity: 0;
+  transition: opacity 0.12s, background 0.12s, color 0.12s;
+}
+
+.busca-play {
+  pointer-events: none;
+  background: #1ed760;
+  color: #06140b;
+}
+
+.busca-suspensa li:hover .busca-remover,
+.busca-suspensa li:hover .busca-play,
+.busca-remover:focus-visible {
+  opacity: 1;
+}
+
+.busca-remover:hover {
+  background: var(--tecla-ativa);
+  color: var(--texto);
+}
+
+.item-restrito {
+  margin: 8px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--card);
+  color: var(--texto2);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
 /* ---------- Sua Biblioteca ---------- */
 .biblioteca {
   flex: 1;
