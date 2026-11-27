@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useVoz } from '../../core/useVoz';
+import { definirPreferencia, usePreferencias } from '../../core/usePreferencias';
 import { Botao, Cabecalho, Deslizante, Escolha, Grupo, Interruptor, Linha } from '../controles';
 import { IconeAssistente, IconeChave, IconeMovimento } from '../icones';
 
@@ -20,6 +21,7 @@ const ESTADO = {
 // A voz das respostas entra numa etapa seguinte.
 export default function Assistente() {
   const voz = useVoz();
+  const prefs = usePreferencias();
   const s = voz.servidor;
   const [mics, setMics] = useState([]);
   const [chave, setChave] = useState('');
@@ -79,6 +81,9 @@ export default function Assistente() {
             rotulosPontas={['Menos', 'Mais']}
             aoMudar={(v) => a().configurar({ sensibilidade: v })}
           />
+        </Linha>
+        <Linha icone={IconeAssistente} titulo="Som ao ativar" descricao="Bipe curto quando o Nexo ouve “Oi, Nexo” e começa a gravar o pedido. Também no menu da bandeja.">
+          <Interruptor ligado={prefs.somAtivacao} rotulo="Som ao ativar" aoMudar={(v) => definirPreferencia('somAtivacao', v)} />
         </Linha>
         <Linha icone={IconeAssistente} titulo="Microfone mudo" descricao="Fecha o microfone de verdade (o indicador do Windows apaga). Também na pílula e na bandeja.">
           <Interruptor ligado={!!s?.mudo} rotulo="Microfone mudo" aoMudar={(v) => a().configurar({ mudo: v })} />

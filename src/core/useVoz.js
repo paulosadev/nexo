@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { usePreferencias } from './usePreferencias';
 
 // Estado da voz vindo do servidor do assistente (via processo principal):
 //   estado: iniciando | baixando_modelo | ouvindo | gravando | transcrevendo | mudo | indisponivel | erro
@@ -22,6 +23,10 @@ export function useVoz() {
   const [servidor, setServidor] = useState(null); // resumo do servidor
   const [fase, setFase] = useState(null); // { tipo, texto?, mensagem? }
   const timer = useRef(null);
+  // bipe ao ouvir "Oi, Nexo": desligável no menu da bandeja e nas Configurações
+  const { somAtivacao } = usePreferencias();
+  const comSom = useRef(somAtivacao);
+  comSom.current = somAtivacao;
 
   const mostrar = useCallback((tipo, dados = {}) => {
     clearTimeout(timer.current);
@@ -36,7 +41,7 @@ export function useVoz() {
     const desfazer = p.aoEvento(({ tipo, dados }) => {
       if (tipo === 'estado') return setServidor(dados);
       if (tipo === 'ativado') {
-        tocarBipe();
+        if (comSom.current) tocarBipe();
         return mostrar('ativado');
       }
       if (tipo === 'transcrevendo') return mostrar('transcrevendo');

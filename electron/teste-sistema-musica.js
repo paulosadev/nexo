@@ -306,6 +306,7 @@ async function testarBloqueio() {
     confere(p.definir('casaApelidos', { abc_1: { nome: 'Luz do quarto', icone: 'lampada' } }) && !p.definir('casaApelidos', { 'x y': { nome: 'a' } }) && !p.definir('casaApelidos', { a: { icone: '<svg>' } }), 'apelidos da Casa validados');
     confere(!p.definir('pilulaMostra', 'tudo') && p.definir('pilulaMostra', 'timer'), 'pílula mostra: só opções conhecidas');
     confere(p.definir('monitor', '2528732444') && !p.definir('monitor', '../x'), 'monitor: principal ou id numérico');
+    confere(p.obter('somAtivacao') === true && p.definir('somAtivacao', false) && !p.definir('somAtivacao', 'nao'), 'som ao ativar: ligado por padrão e só booleano');
   } finally {
     fs.rmSync(pasta, { recursive: true, force: true });
   }

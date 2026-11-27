@@ -50,6 +50,8 @@ const CHAVES = {
   notificacoesFoco: { padrao: true, valido: (v) => typeof v === 'boolean' },
   // Casa: nome e ícone por aparelho, sem tocar no devices.json (que tem as chaves)
   casaApelidos: { padrao: {}, valido: apelidosValidos },
+  // Assistente: bipe quando ouve "Oi, Nexo"
+  somAtivacao: { padrao: true, valido: (v) => typeof v === 'boolean' },
   // Sistema
   duplicarAoBloquear: { padrao: true, valido: (v) => typeof v === 'boolean' },
 };

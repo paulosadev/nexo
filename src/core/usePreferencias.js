@@ -11,6 +11,7 @@ const PADRAO = {
   notificacoesFoco: true,
   casaApelidos: {},
   duplicarAoBloquear: true,
+  somAtivacao: true,
 };
 
 export function usePreferencias() {

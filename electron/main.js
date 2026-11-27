@@ -667,6 +667,15 @@ function montarMenu() {
     { label: 'Configurações…', accelerator: ATALHO_CONFIG, click: () => configuracoes.abrir() },
     { label: 'Microfone mudo', type: 'checkbox', checked: vozMuda(), click: () => alternarMudo() },
     {
+      label: 'Som ao ativar a voz',
+      type: 'checkbox',
+      checked: preferencias.obter('somAtivacao'),
+      click: (item) => {
+        preferencias.definir('somAtivacao', item.checked);
+        enviarTodos('preferencias:mudou', preferencias.todas());
+      },
+    },
+    {
       label: 'Mostrar barra no topo',
       type: 'checkbox',
       checked: barraVisivel,
