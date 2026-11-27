@@ -163,11 +163,6 @@ ipcMain.handle('sistema:pesquisar', (_e, onde, termo) =>
 );
 ipcMain.handle('sistema:bloquear', () => sistema.bloquear());
 ipcMain.handle('sistema:print', () => sistema.print());
-ipcMain.handle('sistema:editar-lista', async () => {
-  sistema.garantirArquivo();
-  const erro = await shell.openPath(sistema.arquivo); // caminho fixo, abre no editor padrão de .json
-  return erro ? { ok: false, erro } : { ok: true };
-});
 ipcMain.handle('sistema:volume', () => assistente.requisitar('GET', '/volume'));
 ipcMain.handle('sistema:mudar-volume', (_e, pedido) => {
   const p = pedido && typeof pedido === 'object' ? pedido : {};

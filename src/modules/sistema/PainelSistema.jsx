@@ -19,7 +19,7 @@ export default function PainelSistema({ estado }) {
   else if (erros.length)
     status = (
       <p className="sistema-status aviso-erro" title={erros.join('\n')}>
-        {erros.length} item{erros.length === 1 ? '' : 's'} ignorado{erros.length === 1 ? '' : 's'} no sistema.json
+        {erros.length} item{erros.length === 1 ? '' : 's'} ignorado{erros.length === 1 ? '' : 's'} da lista liberada
       </p>
     );
 
@@ -50,7 +50,7 @@ export default function PainelSistema({ estado }) {
               <span>{a.nome}</span>
             </button>
           ))}
-          {lista && !atalhos.length && <p className="vazio">Nada liberado no sistema.json.</p>}
+          {lista && !atalhos.length && <p className="vazio">Nada liberado ainda. Adicione em Editar lista.</p>}
         </div>
 
         <div className="sistema-faixa">
@@ -63,7 +63,7 @@ export default function PainelSistema({ estado }) {
             <IconeCamera tamanho={17} strokeWidth="2" />
             Print
           </button>
-          <button className="controle controle-discreto" onClick={estado.editarLista} title={lista?.arquivo}>
+          <button className="controle controle-discreto" onClick={estado.editarLista} title="Abrir o editor da lista nas Configurações">
             <IconeEditar tamanho={16} strokeWidth="2" />
             Editar lista
           </button>

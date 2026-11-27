@@ -45,7 +45,6 @@ contextBridge.exposeInMainWorld('nexo', {
     pesquisar: (onde, termo) => ipcRenderer.invoke('sistema:pesquisar', onde, termo),
     bloquear: () => ipcRenderer.invoke('sistema:bloquear'),
     print: () => ipcRenderer.invoke('sistema:print'),
-    editarLista: () => ipcRenderer.invoke('sistema:editar-lista'),
     volume: () => ipcRenderer.invoke('sistema:volume'),
     mudarVolume: (pedido) => ipcRenderer.invoke('sistema:mudar-volume', pedido),
   },

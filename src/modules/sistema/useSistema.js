@@ -97,7 +97,8 @@ export function useSistema({ painelAberto }) {
     () => executar('print', () => chamar((p) => p.print()), 'Print salvo em Imagens\\Nexo'),
     [executar],
   );
-  const editarLista = useCallback(() => executar('editar', () => chamar((p) => p.editarLista())), [executar]);
+  // a lista é editada no editor visual das Configurações (nunca no JSON)
+  const editarLista = useCallback(() => window.nexo?.app?.configuracoes('sistema'), []);
 
   const mudarVolume = vol.mudar;
 
