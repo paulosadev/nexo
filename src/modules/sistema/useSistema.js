@@ -94,7 +94,7 @@ export function useSistema({ painelAberto }) {
   );
   const bloquear = useCallback(() => executar('bloquear', () => chamar((p) => p.bloquear())), [executar]);
   const print = useCallback(
-    () => executar('print', () => chamar((p) => p.print()), 'Print salvo em Imagens\\Nexo'),
+    () => executar('print', () => chamar((p) => p.print()), (r) => (r.dados?.modo === 'arquivo' ? 'Print salvo em Imagens\\Nexo' : null)),
     [executar],
   );
   // a lista é editada no editor visual das Configurações (nunca no JSON)
@@ -158,7 +158,7 @@ export function useSistema({ painelAberto }) {
       }),
       registrarAcao('sistema.print', {
         rotulo: 'Tirar print',
-        descricao: 'Tira um print da tela principal e salva em Imagens\\Nexo.',
+        descricao: 'Abre a Ferramenta de Captura do Windows no modo recorte (como Win+Shift+S).',
         parametros: { type: 'object', properties: {} },
         executar: () => chamar((p) => p.print()),
       }),

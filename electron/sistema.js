@@ -46,7 +46,7 @@ function lerRegistro(chave) {
 }
 
 class Sistema {
-  constructor({ arquivo, exemplo, abrirExterno, capturarTela, pastaPrints, notificar, contarTelas, duplicarAoBloquear, lancador = lancar }) {
+  constructor({ arquivo, exemplo, abrirExterno, capturarTela, pastaPrints, notificar, contarTelas, duplicarAoBloquear, abrirRecorte, lancador = lancar }) {
     this.arquivo = arquivo;
     this.exemplo = exemplo;
     this.abrirExterno = abrirExterno; // fallback sem Chrome (shell.openExternal, só https)
@@ -55,6 +55,7 @@ class Sistema {
     this.notificar = notificar;
     this.contarTelas = contarTelas; // () => número de telas ativas (screen.getAllDisplays)
     this.duplicarAoBloquear = duplicarAoBloquear ?? (() => false);
+    this.abrirRecorte = abrirRecorte; // () => Promise: Ferramenta de Captura no modo recorte (Win+Shift+S)
     this.lancar = lancador; // injetável nos testes (nada é executado de verdade)
     this.cache = null; // { mtime, lista }
     this.chrome = undefined;
@@ -181,7 +182,21 @@ class Sistema {
     }
   }
 
+  // Print: abre a Ferramenta de Captura no modo recorte (o mesmo do Win+Shift+S).
+  // Se ela não estiver disponível, salva a tela inteira em Imagens\Nexo.
   async print() {
+    if (this.abrirRecorte) {
+      try {
+        await this.abrirRecorte();
+        return { ok: true, dados: { modo: 'recorte' } };
+      } catch {
+        /* sem a Ferramenta de Captura: cai no print salvo */
+      }
+    }
+    return this.printSalvo();
+  }
+
+  async printSalvo() {
     try {
       const png = await this.capturarTela();
       fs.mkdirSync(this.pastaPrints, { recursive: true });
@@ -193,7 +208,7 @@ class Sistema {
       const destino = path.join(this.pastaPrints, nome);
       fs.writeFileSync(destino, png);
       this.notificar?.('Print salvo', `Imagens\\Nexo\\${nome}`);
-      return { ok: true, dados: { arquivo: destino } };
+      return { ok: true, dados: { modo: 'arquivo', arquivo: destino } };
     } catch (e) {
       return { ok: false, erro: `Não consegui tirar o print: ${e.message}` };
     }

@@ -106,6 +106,14 @@ const sistema = new Sistema({
   exemplo: path.join(__dirname, '..', 'sistema.example.json'),
   abrirExterno: (url) => shell.openExternal(url),
   capturarTela: capturarTelaPrincipal,
+  // URI fixa do Windows (sem shell): a pílula recolhe antes para não sair no recorte
+  abrirRecorte: async () => {
+    if (expandida) {
+      setExpandida(false);
+      await new Promise((r) => setTimeout(r, 350));
+    }
+    await shell.openExternal('ms-screenclip:');
+  },
   pastaPrints: path.join(app.getPath('pictures'), 'Nexo'),
   notificar: (titulo, corpo) => notificar(titulo, corpo),
 });

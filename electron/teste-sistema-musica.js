@@ -278,6 +278,20 @@ async function testarBloqueio() {
   c = await cenario({ telas: 2, duplicar: true, aplica: false });
   confere(c.chamadas.length === 2 && c.ms >= 3900 && c.ms < 5000, 'se a troca não vier, bloqueia mesmo assim após o limite', `${c.ms} ms`);
 
+  console.log('Sistema: print');
+  const pasta0 = fs.mkdtempSync(path.join(os.tmpdir(), 'nexo-teste-print-'));
+  try {
+    let abriu = 0;
+    let s = new Sistema({ abrirRecorte: async () => abriu++, capturarTela: async () => Buffer.from('png'), pastaPrints: pasta0 });
+    let r = await s.print();
+    confere(r.ok && r.dados.modo === 'recorte' && abriu === 1 && fs.readdirSync(pasta0).length === 0, 'abre a Ferramenta de Captura (nada salvo)');
+    s = new Sistema({ abrirRecorte: async () => { throw new Error('sem handler'); }, capturarTela: async () => Buffer.from('png'), pastaPrints: pasta0 });
+    r = await s.print();
+    confere(r.ok && r.dados.modo === 'arquivo' && fs.readdirSync(pasta0).length === 1, 'sem a ferramenta: salva a tela em Imagens\\Nexo');
+  } finally {
+    fs.rmSync(pasta0, { recursive: true, force: true });
+  }
+
   console.log('Preferências');
   const pasta = fs.mkdtempSync(path.join(os.tmpdir(), 'nexo-teste-pref-'));
   try {
