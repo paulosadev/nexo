@@ -104,14 +104,26 @@ function apiFalsa() {
       case 'PUT /v1/me/player':
         return respostaJson(204);
       case 'GET /v1/search':
+        // o Spotify real responde 403 "Insufficient client scope" (falta user-read-private)
+        if (u.searchParams.has('market')) return respostaJson(403, { error: { message: 'Insufficient client scope' } });
         return respostaJson(200, {
-          tracks: { items: [{ uri: 'spotify:track:1', name: 'Clair de Lune', artists: [{ name: 'Debussy' }] }] },
+          tracks: { items: [{ uri: 'spotify:track:1', name: 'Clair de Lune', artists: [{ name: 'Debussy' }], album: { uri: 'spotify:album:suite' } }] },
           playlists: { items: [null, { uri: 'spotify:playlist:pub', name: 'Foco Público' }] },
         });
       case 'GET /v1/me/playlists':
         return respostaJson(200, { items: [{ uri: 'spotify:playlist:minha', name: 'Estudo Profundo' }], next: null });
       case 'PUT /v1/me/player/play':
+        estado.ultimoPlay = JSON.parse(opcoes.body ?? '{}');
+        estado.tocando = true;
+        return respostaJson(204);
       case 'PUT /v1/me/player/pause':
+        if (!estado.tocando) return respostaJson(403, { error: { message: 'Player command failed: Restriction violated' } });
+        estado.tocando = false;
+        return respostaJson(204);
+      case 'GET /v1/me/player':
+        return respostaJson(200, { is_playing: !!estado.tocando, device: { name: 'MEU-PC' }, item: null });
+      case 'PUT /v1/me/player/seek':
+        estado.seek = Number(u.searchParams.get('position_ms'));
         return respostaJson(204);
       case 'POST /v1/me/player/next':
         return respostaJson(429, { error: { status: 429 } }, { 'retry-after': '3' });
@@ -169,6 +181,11 @@ async function testarMusica() {
     confere(estado.appAberto, 'abriu o app do Spotify');
     confere(estado.chamadas.includes('PUT /v1/me/player'), 'transferiu a reprodução para o PC');
     confere(estado.chamadas.includes('PUT /v1/me/player/play?device_id=pc'), 'tocou no dispositivo do PC (não no celular)');
+    confere(
+      estado.ultimoPlay?.context_uri === 'spotify:album:suite' && estado.ultimoPlay?.offset?.uri === 'spotify:track:1',
+      'música avulsa toca dentro do álbum (próxima tem fila)',
+      JSON.stringify(estado.ultimoPlay),
+    );
 
     console.log('Música: playlist própria primeiro');
     const p = await m.tocar({ busca: 'estudo profundo', tipo: 'playlist' });
@@ -176,6 +193,19 @@ async function testarMusica() {
     estado.dispositivos[1].is_active = true;
     const pub = await m.tocar({ busca: 'foco', tipo: 'playlist' });
     confere(pub.nome === 'Foco Público', 'sem playlist própria, cai na busca (ignorando itens nulos)', pub.nome);
+
+    console.log('Música: pausar e posição');
+    await m.pausar();
+    confere(!estado.tocando, 'pausou');
+    let erroPausa = null;
+    try {
+      await m.pausar();
+    } catch (e) {
+      erroPausa = e;
+    }
+    confere(!erroPausa, 'pausar já pausado não é erro', erroPausa?.message);
+    await m.posicao(83000);
+    confere(estado.seek === 83000, 'seek para 1:23');
 
     console.log('Música: erros');
     let erro = null;

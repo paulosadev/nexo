@@ -211,7 +211,7 @@ ipcMain.handle('musica:volume', (_e, nivel) =>
 
 // ------------------------------------------------------------------ janela
 function enviar(canal, ...args) {
-  if (janela && !janela.isDestroyed()) janela.webContents.send(canal, ...args);
+  if (janelaViva()) janela.webContents.send(canal, ...args);
 }
 
 // sempre o monitor principal, no topo da área útil (y = 0 com a barra de
@@ -229,7 +229,7 @@ function limitesNoTopo() {
 }
 
 function reposicionar() {
-  if (janela) janela.setBounds(limitesNoTopo());
+  if (janelaViva()) janela.setBounds(limitesNoTopo());
 }
 
 // o Windows às vezes "esquece" o topmost depois de esconder/mostrar
@@ -238,7 +238,7 @@ function garantirNoTopo() {
 }
 
 function deixarCliquePassar(passar) {
-  if (!janela) return;
+  if (!janelaViva()) return;
   if (passar) janela.setIgnoreMouseEvents(true, { forward: true });
   else janela.setIgnoreMouseEvents(false);
 }
@@ -251,8 +251,11 @@ const INTERVALO_CURSOR_MS = 40;
 const FOLGA_CURSOR = 2;
 let areaBarra = null;
 
+// a janela é destruída no encerramento, mas timers e eventos ainda podem chegar
+const janelaViva = () => !!janela && !janela.isDestroyed();
+
 function cursorSobreBarra() {
-  if (!janela || !areaBarra || !janela.isVisible()) return false;
+  if (!janelaViva() || !areaBarra || !janela.isVisible()) return false;
   const p = screen.getCursorScreenPoint();
   const b = janela.getBounds();
   const x0 = b.x + areaBarra.x - FOLGA_CURSOR;
@@ -265,8 +268,12 @@ function cursorSobreBarra() {
   );
 }
 
+// Sem parar este intervalo no encerramento, ele chamava a janela já destruída,
+// o erro abria uma caixa no processo principal e o Nexo.exe ficava vivo
+// (segurando o lock de instância única) depois do "Fechar o Nexo".
+let vigiaCursor = null;
 function vigiarCursor() {
-  setInterval(() => {
+  vigiaCursor = setInterval(() => {
     if (expandida) return;
     const sobre = cursorSobreBarra();
     if (sobre === mouseSobreBarra) return;
@@ -276,7 +283,7 @@ function vigiarCursor() {
 }
 
 function setExpandida(valor, modulo) {
-  if (!janela) return;
+  if (!janelaViva()) return;
   if (modulo && MODULOS.includes(modulo)) moduloAtivo = modulo;
   expandida = valor;
   // recolhendo com o cursor ainda sobre a pílula (ex.: clicou nela pra fechar),
@@ -468,6 +475,8 @@ app.whenReady().then(() => {
     setTimeout(() => app.quit(), fecharEm);
   }
 });
+
+app.on('before-quit', () => clearInterval(vigiaCursor));
 
 app.on('will-quit', () => {
   globalShortcut.unregisterAll();

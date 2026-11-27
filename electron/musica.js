@@ -333,15 +333,20 @@ class Musica {
       if (p) alvo = { uri: p.uri, nome: p.name, tipo };
     }
     if (!alvo) {
-      const r = await this.api('GET', '/search', { query: { q: termo, type: tipo, limit: 5, market: 'from_token' } });
+      // sem market=from_token: exigiria o escopo user-read-private (o país da conta já vale)
+      const r = await this.api('GET', '/search', { query: { q: termo, type: tipo, limit: 5 } });
       const item = (r?.[`${tipo}s`]?.items ?? []).find(Boolean);
       if (!item) throw new ErroSpotify(`Não achei "${termo}" no Spotify.`);
       const artista = item.artists?.[0]?.name;
-      alvo = { uri: item.uri, nome: item.name, artista, tipo };
+      alvo = { uri: item.uri, nome: item.name, artista, tipo, album: item.album?.uri ?? null };
     }
 
     const dispositivo = await this.garantirDispositivo();
-    const corpo = tipo === 'track' ? { uris: [alvo.uri] } : { context_uri: alvo.uri };
+    // música avulsa toca dentro do álbum: assim "próxima" tem para onde ir
+    let corpo;
+    if (tipo !== 'track') corpo = { context_uri: alvo.uri };
+    else if (alvo.album) corpo = { context_uri: alvo.album, offset: { uri: alvo.uri } };
+    else corpo = { uris: [alvo.uri] };
     await this.api('PUT', '/me/player/play', { query: { device_id: dispositivo }, corpo });
     return { nome: alvo.nome, artista: alvo.artista ?? null, tipo };
   }
@@ -361,8 +366,21 @@ class Musica {
     }
   }
 
-  pausar() {
-    return this.comDispositivo(() => this.api('PUT', '/me/player/pause'));
+  async pausar() {
+    try {
+      return await this.comDispositivo(() => this.api('PUT', '/me/player/pause'));
+    } catch (e) {
+      // pausar o que já está pausado: o Spotify responde 403 "Restriction violated"
+      if (e.status === 403 && !(await this.estado().catch(() => null))?.tocando) return null;
+      throw e;
+    }
+  }
+
+  // pula para um ponto da música (em ms)
+  posicao(ms) {
+    const n = Math.round(Number(ms));
+    if (!Number.isFinite(n) || n < 0 || n > 24 * 3600 * 1000) throw new ErroSpotify('Posição inválida.');
+    return this.comDispositivo(() => this.api('PUT', '/me/player/seek', { query: { position_ms: n } }));
   }
 
   proxima() {
@@ -387,6 +405,7 @@ class Musica {
     // a menor capa com pelo menos 120px (o painel mostra ~96px)
     const capa = [...imagens].sort((a, b) => (a.width ?? 0) - (b.width ?? 0)).find((im) => (im.width ?? 0) >= 120) ?? imagens[0];
     return {
+      lidoEm: Date.now(), // a interface avança o tempo localmente a partir daqui
       tocando: !!r.is_playing,
       dispositivo: r.device?.name ?? null,
       volume: r.device?.volume_percent ?? null,
