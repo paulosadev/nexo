@@ -1,13 +1,23 @@
-// Teste do ciclo de vida do servidor da Casa, sem Electron: `npm run test:casa`.
-// Só faz leituras (GET /devices); não liga nem desliga nenhum aparelho.
+// Teste do ciclo de vida dos servidores Python, sem Electron:
+//   npm run test:casa         (porta 18765)
+//   npm run test:assistente   (porta 18766)
+// Só faz leituras (GET /devices, GET /volume): não liga aparelho nem mexe no volume.
 const http = require('http');
 const path = require('path');
 const { spawn } = require('child_process');
-const { ServidorCasa } = require('./casa-servidor');
+const { ServidorPython, PERFIS } = require('./servidor-python');
 
-const PORTA = 18765; // porta de teste, pra não colidir com um Nexo aberto
-const pastaServidor = path.join(__dirname, '..', 'casa-server');
-const pastaDados = path.join(process.env.APPDATA, 'Nexo', 'casa');
+const PERFIL = process.argv[2] || 'casa';
+const CFG = {
+  casa: { pasta: 'casa-server', leitura: '/devices', confere: (d) => Array.isArray(d?.devices) },
+  assistente: { pasta: 'assistente-server', leitura: '/volume', confere: (d) => Number.isInteger(d?.nivel) },
+}[PERFIL];
+if (!CFG) throw new Error(`Perfil desconhecido: ${PERFIL}`);
+const perfil = PERFIS[PERFIL];
+
+const PORTA = perfil.porta + 10000; // porta de teste, pra não colidir com um Nexo aberto
+const pastaServidor = path.join(__dirname, '..', CFG.pasta);
+const pastaDados = path.join(process.env.APPDATA, 'Nexo', PERFIL);
 
 let falhas = 0;
 function confere(condicao, descricao, extra = '') {
@@ -16,7 +26,7 @@ function confere(condicao, descricao, extra = '') {
 }
 
 const esperar = (ms) => new Promise((r) => setTimeout(r, ms));
-const novo = (opcoes = {}) => new ServidorCasa({ pastaServidor, pastaDados, porta: PORTA, ...opcoes });
+const novo = (opcoes = {}) => new ServidorPython({ perfil: PERFIL, pastaServidor, pastaDados, porta: PORTA, ...opcoes });
 
 async function pidVivo(pid) {
   try {
@@ -34,9 +44,9 @@ async function main() {
   await s.iniciar();
   confere(s.status.estado === 'online', 'ficou online', `${Date.now() - t} ms, motivo: ${s.status.motivo}`);
   const pid = s.pidServidor;
-  const r = await s.requisitar('GET', '/devices');
-  confere(r.ok && Array.isArray(r.dados.devices), 'GET /devices com token', `${r.dados?.devices?.length} aparelhos`);
-  const semToken = await fetch(`http://127.0.0.1:${PORTA}/devices`);
+  const r = await s.requisitar('GET', CFG.leitura);
+  confere(r.ok && CFG.confere(r.dados), `GET ${CFG.leitura} com token`, JSON.stringify(r.dados ?? r.erro).slice(0, 60));
+  const semToken = await fetch(`http://127.0.0.1:${PORTA}${CFG.leitura}`);
   confere(semToken.status === 401, 'sem token dá 401');
   s.encerrar();
   await esperar(500);
@@ -44,10 +54,10 @@ async function main() {
   confere(!(await pidVivo(pid)), 'processo Python encerrado', `pid ${pid}`);
 
   console.log('2) Reaproveita servidor que sobrou (app fechado à força) e encerra ao sair');
-  const orfao = spawn('py', ['-3', '-m', 'nexo_casa'], {
+  const orfao = spawn('py', ['-3', '-m', perfil.modulo], {
     cwd: pastaServidor,
     windowsHide: true,
-    env: { ...process.env, NEXO_CASA_DIR: pastaDados, NEXO_CASA_PORTA: String(PORTA) },
+    env: { ...process.env, [perfil.envDir]: pastaDados, [perfil.envPorta]: String(PORTA) },
   });
   for (let i = 0; i < 40 && !(await novo().health()); i++) await esperar(250);
   s = novo();
@@ -67,7 +77,7 @@ async function main() {
   s.matar(); // simula crash (sem marcar "encerrando")
   await esperar(800);
   confere(s.status.estado === 'offline', 'status offline após queda', s.status.motivo);
-  const depois = await s.requisitar('GET', '/devices');
+  const depois = await s.requisitar('GET', CFG.leitura);
   confere(!depois.ok && depois.erro, 'requisição offline devolve erro sem lançar', depois.erro);
   s.encerrar();
 

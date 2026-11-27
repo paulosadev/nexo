@@ -1,10 +1,12 @@
-// Ciclo de vida do servidor Python da Casa (casa-server/nexo_casa).
+// Ciclo de vida dos servidores Python do Nexo: a Casa (casa-server/nexo_casa,
+// porta 8765) e o assistente (assistente-server/nexo_assistente, porta 8766).
+// São processos separados de propósito: se um cair, o outro segue no ar.
 //
 // - Ao abrir o Nexo: procura um Python com as dependências, sobe o servidor e
-//   espera o /health. Se já houver um servidor do Nexo na porta, reaproveita.
+//   espera o /health. Se já houver um servidor nosso na porta, reaproveita.
 // - Ao fechar: encerra a árvore de processos (taskkill /T).
 // - Qualquer falha vira estado "offline" com o motivo; nunca lança pra cima,
-//   então o módulo Foco segue funcionando sem a Casa.
+//   então o resto do Nexo segue funcionando sem aquele servidor.
 //
 // Não depende do Electron (dá pra testar com `node`). Só este processo lê o
 // token: a interface pede tudo por IPC e nunca vê o segredo.
@@ -14,10 +16,32 @@ const fs = require('fs');
 const path = require('path');
 
 const HOST = '127.0.0.1';
-const PORTA_PADRAO = 8765;
 const ESPERA_SUBIDA_MS = 20000;
 const TIMEOUT_REQ_MS = 20000; // comando IR pela nuvem pode demorar alguns segundos
-const IMPORTS = 'import fastapi, uvicorn, tinytuya';
+
+// o que muda entre um servidor e outro
+const PERFIS = {
+  casa: {
+    rotulo: 'Casa',
+    de: 'da Casa',
+    app: 'nexo-casa',
+    modulo: 'nexo_casa',
+    porta: 8765,
+    imports: 'import fastapi, uvicorn, tinytuya',
+    envDir: 'NEXO_CASA_DIR',
+    envPorta: 'NEXO_CASA_PORTA',
+  },
+  assistente: {
+    rotulo: 'assistente',
+    de: 'do assistente',
+    app: 'nexo-assistente',
+    modulo: 'nexo_assistente',
+    porta: 8766,
+    imports: 'import fastapi, uvicorn, pycaw',
+    envDir: 'NEXO_ASSISTENTE_DIR',
+    envPorta: 'NEXO_ASSISTENTE_PORTA',
+  },
+};
 
 function executar(cmd, args, timeout = 15000) {
   return new Promise((resolve) => {
@@ -29,9 +53,12 @@ function executar(cmd, args, timeout = 15000) {
 
 const esperar = (ms) => new Promise((r) => setTimeout(r, ms));
 
-class ServidorCasa extends EventEmitter {
-  constructor({ pastaServidor, pastaDados, porta = PORTA_PADRAO, python } = {}) {
+class ServidorPython extends EventEmitter {
+  constructor({ perfil, pastaServidor, pastaDados, porta, python } = {}) {
     super();
+    this.perfil = PERFIS[perfil];
+    if (!this.perfil) throw new Error(`Perfil de servidor desconhecido: ${perfil}`);
+    porta ??= this.perfil.porta;
     this.pastaServidor = pastaServidor;
     this.pastaDados = pastaDados;
     this.porta = porta;
@@ -67,7 +94,7 @@ class ServidorCasa extends EventEmitter {
     this.setStatus('iniciando');
     try {
       const existente = await this.health();
-      if (existente?.app === 'nexo-casa') {
+      if (existente?.app === this.perfil.app) {
         this.pidServidor = existente.pid || null;
       } else if (existente) {
         return this.setStatus('offline', `A porta ${this.porta} está ocupada por outro programa.`);
@@ -77,7 +104,7 @@ class ServidorCasa extends EventEmitter {
         await this.subir(python);
       }
       this.token = this.lerToken();
-      if (!this.token) return this.setStatus('offline', 'Não encontrei o token da Casa.');
+      if (!this.token) return this.setStatus('offline', `Não encontrei o token ${this.perfil.de}.`);
       this.setStatus('online');
     } catch (e) {
       this.setStatus('offline', e.message || String(e));
@@ -95,7 +122,7 @@ class ServidorCasa extends EventEmitter {
       const versao = await executar(c.cmd, [...c.args, '--version'], 8000);
       // o "python.exe" falso da Microsoft Store não responde --version com sucesso
       if (!versao.ok || !/Python 3/.test(versao.stdout + versao.stderr)) continue;
-      const deps = await executar(c.cmd, [...c.args, '-c', IMPORTS], 20000);
+      const deps = await executar(c.cmd, [...c.args, '-c', this.perfil.imports], 20000);
       if (deps.ok) return c;
       achouSemDeps ??= c;
     }
@@ -112,14 +139,14 @@ class ServidorCasa extends EventEmitter {
   async subir({ cmd, args }) {
     this.saidaErro = '';
     fs.mkdirSync(this.pastaDados, { recursive: true });
-    const proc = spawn(cmd, [...args, '-m', 'nexo_casa'], {
+    const proc = spawn(cmd, [...args, '-m', this.perfil.modulo], {
       cwd: this.pastaServidor,
       windowsHide: true,
       stdio: ['ignore', 'ignore', 'pipe'],
       env: {
         ...process.env,
-        NEXO_CASA_DIR: this.pastaDados,
-        NEXO_CASA_PORTA: String(this.porta),
+        [this.perfil.envDir]: this.pastaDados,
+        [this.perfil.envPorta]: String(this.porta),
         PYTHONUNBUFFERED: '1',
         PYTHONIOENCODING: 'utf-8',
       },
@@ -136,24 +163,24 @@ class ServidorCasa extends EventEmitter {
     proc.on('exit', (codigo) => {
       saiu ??= `o servidor fechou (código ${codigo})`;
       if (this.proc === proc) this.proc = null;
-      // caiu depois de estar no ar: avisa a interface (que mostra "Casa offline")
+      // caiu depois de estar no ar: avisa a interface (ex.: "Casa offline")
       if (!this.encerrando && this.status.estado === 'online') {
-        this.setStatus('offline', `O servidor da Casa parou. ${this.ultimaLinhaErro()}`.trim());
+        this.setStatus('offline', `O servidor ${this.perfil.de} parou. ${this.ultimaLinhaErro()}`.trim());
       }
     });
 
     const limite = Date.now() + ESPERA_SUBIDA_MS;
     while (Date.now() < limite) {
-      if (saiu) throw new Error(`Não consegui iniciar a Casa: ${saiu}. ${this.ultimaLinhaErro()}`.trim());
+      if (saiu) throw new Error(`Não consegui iniciar o servidor ${this.perfil.de}: ${saiu}. ${this.ultimaLinhaErro()}`.trim());
       const h = await this.health(800);
-      if (h?.app === 'nexo-casa') {
+      if (h?.app === this.perfil.app) {
         this.pidServidor = h.pid || proc.pid;
         return;
       }
       await esperar(300);
     }
     this.matar();
-    throw new Error('O servidor da Casa não respondeu a tempo.');
+    throw new Error(`O servidor ${this.perfil.de} não respondeu a tempo.`);
   }
 
   ultimaLinhaErro() {
@@ -181,14 +208,17 @@ class ServidorCasa extends EventEmitter {
   }
 
   // sempre resolve { ok, status, dados?, erro? }: a interface não precisa de try/catch
-  async requisitar(metodo, caminho) {
+  async requisitar(metodo, caminho, corpoJson) {
     if (this.status.estado !== 'online') {
-      return { ok: false, status: 0, erro: this.status.motivo || 'Casa offline' };
+      return { ok: false, status: 0, erro: this.status.motivo || `${this.perfil.rotulo} offline` };
     }
     try {
+      const headers = { 'X-Nexo-Token': this.token };
+      if (corpoJson !== undefined) headers['Content-Type'] = 'application/json';
       const r = await fetch(this.base + caminho, {
         method: metodo,
-        headers: { 'X-Nexo-Token': this.token },
+        headers,
+        body: corpoJson === undefined ? undefined : JSON.stringify(corpoJson),
         signal: AbortSignal.timeout(TIMEOUT_REQ_MS),
       });
       const corpo = await r.json().catch(() => ({}));
@@ -197,14 +227,17 @@ class ServidorCasa extends EventEmitter {
         const novo = this.lerToken();
         if (novo && novo !== this.token) {
           this.token = novo;
-          return this.requisitar(metodo, caminho);
+          return this.requisitar(metodo, caminho, corpoJson);
         }
       }
-      if (!r.ok) return { ok: false, status: r.status, erro: corpo.detail || `Erro ${r.status}` };
+      if (!r.ok) {
+        const detalhe = Array.isArray(corpo.detail) ? 'Pedido inválido' : corpo.detail; // 422 do pydantic
+        return { ok: false, status: r.status, erro: detalhe || `Erro ${r.status}` };
+      }
       return { ok: true, status: r.status, dados: corpo };
     } catch (e) {
       // servidor sumiu sem o evento exit (ex.: reaproveitado e fechado por fora)
-      if (!(await this.health())) this.setStatus('offline', 'O servidor da Casa não está respondendo.');
+      if (!(await this.health())) this.setStatus('offline', `O servidor ${this.perfil.de} não está respondendo.`);
       const tempo = e.name === 'TimeoutError';
       return { ok: false, status: 0, erro: tempo ? 'O aparelho demorou demais para responder.' : this.status.motivo };
     }
@@ -238,4 +271,4 @@ class ServidorCasa extends EventEmitter {
   }
 }
 
-module.exports = { ServidorCasa };
+module.exports = { ServidorPython, PERFIS };

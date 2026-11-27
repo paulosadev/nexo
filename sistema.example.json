@@ -1,0 +1,28 @@
+{
+  "_leia_me": "Lista liberada do módulo Sistema. O Nexo só abre o que estiver aqui. Copiado para %APPDATA%\\Nexo\\sistema.json na primeira execução; edite lá. Sites: só https. Apps: use \"exe\" (caminho completo, aceita %VARIAVEL%) ou \"loja\" (id do app da Microsoft Store; veja com o PowerShell: Get-StartApps). Apelidos ajudam o assistente de voz a reconhecer o nome falado.",
+  "sites": [
+    { "id": "youtube", "nome": "YouTube", "url": "https://www.youtube.com", "apelidos": ["you tube", "iutube"] },
+    { "id": "netflix", "nome": "Netflix", "url": "https://www.netflix.com" },
+    { "id": "gmail", "nome": "Gmail", "url": "https://mail.google.com", "apelidos": ["email", "e-mail", "meu email"] },
+    { "id": "agenda", "nome": "Google Agenda", "url": "https://calendar.google.com", "apelidos": ["agenda", "calendário"] },
+    { "id": "focoaprova", "nome": "FocoAprova", "url": "https://focoaprova.vercel.app", "apelidos": ["foco aprova"] },
+    { "id": "github", "nome": "GitHub", "url": "https://github.com", "apelidos": ["git hub", "guitrabi"] }
+  ],
+  "apps": [
+    {
+      "id": "vscode",
+      "nome": "VS Code",
+      "apelidos": ["vs code", "visual studio code", "code"],
+      "exe": "%LOCALAPPDATA%\\Programs\\Microsoft VS Code\\Code.exe"
+    },
+    { "id": "whatsapp", "nome": "WhatsApp", "apelidos": ["zap", "whats"], "loja": "5319275A.WhatsAppDesktop_cv1g1gvanyjgm!App" },
+    { "id": "spotify", "nome": "Spotify", "loja": "SpotifyAB.SpotifyMusic_zpdnekdrzrea0!Spotify" },
+    {
+      "id": "explorador",
+      "nome": "Explorador de Arquivos",
+      "apelidos": ["explorer", "arquivos", "meus arquivos", "pastas"],
+      "exe": "%WINDIR%\\explorer.exe"
+    },
+    { "id": "calculadora", "nome": "Calculadora", "loja": "Microsoft.WindowsCalculator_8wekyb3d8bbwe!App" }
+  ]
+}

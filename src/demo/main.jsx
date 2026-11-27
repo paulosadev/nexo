@@ -8,6 +8,7 @@ import '../styles/base.css';
 import '../styles/notch.css';
 import '../styles/painel.css';
 import '../styles/casa.css';
+import '../styles/sistema.css';
 import './demo.css';
 import Demo from './Demo';
 

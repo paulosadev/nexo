@@ -4,7 +4,7 @@ import { dataLocalISO } from '../modules/foco/lib/data';
 
 const nada = () => {};
 
-// ?cena=fechada | casa | foco
+// ?cena=fechada | casa | foco | musica | sistema
 const cena = new URLSearchParams(location.search).get('cena') ?? 'fechada';
 
 function daquiA(dias) {
@@ -96,7 +96,70 @@ const casa = {
   ],
 };
 
+// capa fictícia desenhada aqui mesmo (sem imagem de terceiros)
+const CAPA = `data:image/svg+xml,${encodeURIComponent(
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1">' +
+    '<stop offset="0" stop-color="#2b4a6b"/><stop offset="1" stop-color="#0d1822"/></linearGradient></defs>' +
+    '<rect width="120" height="120" fill="url(#g)"/><circle cx="84" cy="38" r="16" fill="#9bcbff" opacity=".85"/>' +
+    '<path d="M0 92 C30 70 50 104 80 84 S110 74 120 80 V120 H0Z" fill="#163049"/></svg>',
+)}`;
+
+const musica = {
+  situacao: { configurado: true, conectado: true },
+  conectado: true,
+  estado: {
+    tocando: true,
+    dispositivo: 'Este PC',
+    volume: 62,
+    item: { titulo: 'Maré Mansa', artista: 'Trio Fictício', capa: CAPA, duracaoMs: 214000, progressoMs: 81000 },
+  },
+  erro: null,
+  ocupado: null,
+  tocar: nada,
+  continuar: nada,
+  pausar: nada,
+  proxima: nada,
+  anterior: nada,
+  volume: nada,
+  salvarClientId: nada,
+  conectar: nada,
+  desconectar: nada,
+};
+
+const sistema = {
+  lista: {
+    sites: [
+      { id: 'youtube', nome: 'YouTube' },
+      { id: 'netflix', nome: 'Netflix' },
+      { id: 'gmail', nome: 'Gmail' },
+      { id: 'agenda', nome: 'Google Agenda' },
+      { id: 'focoaprova', nome: 'FocoAprova' },
+      { id: 'github', nome: 'GitHub' },
+    ],
+    apps: [
+      { id: 'vscode', nome: 'VS Code' },
+      { id: 'whatsapp', nome: 'WhatsApp' },
+      { id: 'spotify', nome: 'Spotify' },
+      { id: 'explorador', nome: 'Explorador de Arquivos' },
+      { id: 'calculadora', nome: 'Calculadora' },
+    ],
+    erros: [],
+  },
+  volume: { nivel: 40, mudo: false },
+  erroVolume: null,
+  aviso: null,
+  ocupado: null,
+  abrirSite: nada,
+  abrirApp: nada,
+  pesquisar: nada,
+  bloquear: nada,
+  print: nada,
+  editarLista: nada,
+  mudarVolume: nada,
+  tentarVolume: nada,
+};
+
 export default function Demo() {
-  const janela = { expandida: cena !== 'fechada', modulo: cena === 'casa' ? 'casa' : 'foco' };
-  return <Notch modulos={MODULOS} estados={{ foco, casa }} janela={janela} />;
+  const janela = { expandida: cena !== 'fechada', modulo: cena === 'fechada' ? 'foco' : cena };
+  return <Notch modulos={MODULOS} estados={{ foco, casa, musica, sistema }} janela={janela} />;
 }

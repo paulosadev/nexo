@@ -7,7 +7,7 @@ function ouvir(canal, callback) {
 }
 
 // ponte mínima entre a interface e o processo principal.
-// A Casa passa por aqui: a interface nunca vê o token nem a porta do servidor.
+// A Casa, o assistente e a Música passam por aqui: a interface nunca vê tokens, portas nem caminhos.
 contextBridge.exposeInMainWorld('nexo', {
   janela: {
     abrir: (modulo) => ipcRenderer.send('janela:abrir', modulo),
@@ -32,5 +32,36 @@ contextBridge.exposeInMainWorld('nexo', {
     acao: (id, acao) => ipcRenderer.invoke('casa:acao', id, acao),
     ir: (id, comando) => ipcRenderer.invoke('casa:ir', id, comando),
     aoMudarStatus: (callback) => ouvir('casa:status', callback),
+  },
+  // Sistema: a interface só manda ids da lista liberada; caminhos e URLs ficam no processo principal
+  sistema: {
+    lista: () => ipcRenderer.invoke('sistema:lista'),
+    abrirSite: (id) => ipcRenderer.invoke('sistema:abrir-site', id),
+    abrirApp: (id) => ipcRenderer.invoke('sistema:abrir-app', id),
+    pesquisar: (onde, termo) => ipcRenderer.invoke('sistema:pesquisar', onde, termo),
+    bloquear: () => ipcRenderer.invoke('sistema:bloquear'),
+    print: () => ipcRenderer.invoke('sistema:print'),
+    editarLista: () => ipcRenderer.invoke('sistema:editar-lista'),
+    volume: () => ipcRenderer.invoke('sistema:volume'),
+    mudarVolume: (pedido) => ipcRenderer.invoke('sistema:mudar-volume', pedido),
+  },
+  assistente: {
+    status: () => ipcRenderer.invoke('assistente:status'),
+    reconectar: () => ipcRenderer.invoke('assistente:reconectar'),
+    aoMudarStatus: (callback) => ouvir('assistente:status', callback),
+  },
+  // Música: os tokens do Spotify nunca chegam aqui
+  musica: {
+    situacao: () => ipcRenderer.invoke('musica:situacao'),
+    salvarClientId: (id) => ipcRenderer.invoke('musica:salvar-client-id', id),
+    conectar: () => ipcRenderer.invoke('musica:conectar'),
+    desconectar: () => ipcRenderer.invoke('musica:desconectar'),
+    estado: () => ipcRenderer.invoke('musica:estado'),
+    tocar: (pedido) => ipcRenderer.invoke('musica:tocar', pedido),
+    continuar: () => ipcRenderer.invoke('musica:continuar'),
+    pausar: () => ipcRenderer.invoke('musica:pausar'),
+    proxima: () => ipcRenderer.invoke('musica:proxima'),
+    anterior: () => ipcRenderer.invoke('musica:anterior'),
+    volume: (nivel) => ipcRenderer.invoke('musica:volume', nivel),
   },
 });

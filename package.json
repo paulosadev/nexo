@@ -10,7 +10,9 @@
     "build": "vite build",
     "start": "vite build && electron .",
     "dist": "vite build && electron-builder --win",
-    "test:casa": "node electron/teste-casa-servidor.js",
+    "test:casa": "node electron/teste-servidor-python.js casa",
+    "test:assistente": "node electron/teste-servidor-python.js assistente",
+    "test:modulos": "node electron/teste-sistema-musica.js",
     "capturas": "concurrently -k -s first -n vite,captura \"vite\" \"wait-on tcp:127.0.0.1:5174 && electron scripts/capturas.js\""
   },
   "dependencies": {
@@ -38,6 +40,7 @@
       "dist/**/*",
       "electron/**/*",
       "!electron/teste-*.js",
+      "sistema.example.json",
       "build/tray.png",
       "build/icon.png"
     ],
@@ -49,6 +52,14 @@
           "nexo_casa/**/*.py",
           "requirements.txt",
           "devices.example.json"
+        ]
+      },
+      {
+        "from": "assistente-server",
+        "to": "assistente-server",
+        "filter": [
+          "nexo_assistente/**/*.py",
+          "requirements.txt"
         ]
       }
     ],

@@ -12,5 +12,7 @@
 //   Painel      conteúdo do painel aberto ({ estado })
 import foco from '../modules/foco';
 import casa from '../modules/casa';
+import musica from '../modules/musica';
+import sistema from '../modules/sistema';
 
-export const MODULOS = [foco, casa];
+export const MODULOS = [foco, casa, musica, sistema];

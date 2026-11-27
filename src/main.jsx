@@ -5,6 +5,7 @@ import './styles/base.css';
 import './styles/notch.css';
 import './styles/painel.css';
 import './styles/casa.css';
+import './styles/sistema.css';
 import App from './App';
 
 createRoot(document.getElementById('root')).render(<App />);

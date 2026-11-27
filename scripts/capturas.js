@@ -12,16 +12,20 @@ const CENAS = [
   { cena: 'fechada', arquivo: 'pilula-fechada.png', largura: 420, altura: 72 },
   { cena: 'casa', arquivo: 'casa-aberta.png', largura: 860, altura: 410 },
   { cena: 'foco', arquivo: 'foco-aberto.png', largura: 860, altura: 410 },
+  { cena: 'musica', arquivo: 'musica-aberta.png', largura: 860, altura: 410 },
+  { cena: 'sistema', arquivo: 'sistema-aberto.png', largura: 860, altura: 410 },
 ];
+// NEXO_CENAS=musica,sistema gera só essas (e NEXO_CAPTURAS_DIR muda a pasta de saída)
+const SO = process.env.NEXO_CENAS?.split(',').filter(Boolean);
 
 app.whenReady().then(async () => {
   process.on('unhandledRejection', (e) => {
     console.error(e);
     app.exit(1);
   });
-  const pasta = path.join(__dirname, '..', 'docs');
+  const pasta = process.env.NEXO_CAPTURAS_DIR || path.join(__dirname, '..', 'docs');
   fs.mkdirSync(pasta, { recursive: true });
-  for (const c of CENAS) {
+  for (const c of CENAS.filter((x) => !SO || SO.includes(x.cena))) {
     const janela = new BrowserWindow({
       width: c.largura,
       height: c.altura,

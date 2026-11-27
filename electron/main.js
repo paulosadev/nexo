@@ -1,8 +1,24 @@
-const { app, BrowserWindow, globalShortcut, ipcMain, screen, Tray, Menu, nativeImage, Notification, shell } =
-  require('electron');
+const {
+  app,
+  BrowserWindow,
+  desktopCapturer,
+  dialog,
+  globalShortcut,
+  ipcMain,
+  screen,
+  Tray,
+  Menu,
+  nativeImage,
+  Notification,
+  safeStorage,
+  shell,
+} = require('electron');
 const path = require('path');
-const { ServidorCasa } = require('./casa-servidor');
+const { ServidorPython } = require('./servidor-python');
 const { loginGoogle } = require('./login-google');
+const { Sistema } = require('./sistema');
+const { ID } = require('./sistema-lista');
+const { Musica } = require('./musica');
 
 // A janela tem SEMPRE o tamanho do maior painel e fica colada no topo (y da
 // área útil do monitor principal), centralizada. Recolhida, só a barra recebe
@@ -14,7 +30,7 @@ const JANELA = { largura: 820, altura: 420 };
 const ALTURA_MINIMA = 300;
 const URL_WEB_FOCO = 'https://focoaprova.vercel.app';
 const ATALHO = 'CommandOrControl+Shift+Space';
-const MODULOS = ['foco', 'casa']; // ids válidos vindos da interface
+const MODULOS = ['foco', 'casa', 'musica', 'sistema']; // ids válidos vindos da interface
 const ICONE = path.join(__dirname, '..', 'build', 'icon.png');
 const ICONE_TRAY = path.join(__dirname, '..', 'build', 'tray.png');
 
@@ -26,20 +42,37 @@ let barraVisivel = true;
 let mouseSobreBarra = false;
 let recolhidaPorBlurEm = 0;
 
+// só em dev, para testar com o Nexo instalado aberto: outra pasta de sessão (sem
+// brigar pelo single-instance lock) e outras portas para os servidores Python
+const PORTA_DEV = (nome) => (!app.isPackaged && Number(process.env[nome])) || undefined;
+if (!app.isPackaged && process.env.NEXO_USER_DATA) app.setPath('userData', process.env.NEXO_USER_DATA);
+
 if (!app.requestSingleInstanceLock()) app.exit(0);
 
 // toast do Windows só aparece se o AppUserModelId bater com o atalho do menu Iniciar
 app.setAppUserModelId(app.isPackaged ? 'com.nexo.desktop' : process.execPath);
 
 // ------------------------------------------------------------------ Casa
+const PASTA_NEXO = path.join(app.getPath('appData'), 'Nexo');
+const pastaRecursos = (nome) => (app.isPackaged ? path.join(process.resourcesPath, nome) : path.join(__dirname, '..', nome));
+
 // %APPDATA%\Nexo\casa: devices.json, token e cache de IPs, fora do repositório
-const casa = new ServidorCasa({
-  pastaServidor: app.isPackaged
-    ? path.join(process.resourcesPath, 'casa-server')
-    : path.join(__dirname, '..', 'casa-server'),
-  pastaDados: path.join(app.getPath('appData'), 'Nexo', 'casa'),
+const casa = new ServidorPython({
+  perfil: 'casa',
+  porta: PORTA_DEV('NEXO_CASA_PORTA'),
+  pastaServidor: pastaRecursos('casa-server'),
+  pastaDados: path.join(PASTA_NEXO, 'casa'),
 });
 casa.on('status', (status) => enviar('casa:status', status));
+
+// %APPDATA%\Nexo\assistente: processo à parte; se cair, Casa e Foco seguem
+const assistente = new ServidorPython({
+  perfil: 'assistente',
+  porta: PORTA_DEV('NEXO_ASSISTENTE_PORTA'),
+  pastaServidor: pastaRecursos('assistente-server'),
+  pastaDados: path.join(PASTA_NEXO, 'assistente'),
+});
+assistente.on('status', (status) => enviar('assistente:status', status));
 
 const ID_VALIDO = /^[A-Za-z0-9_-]{1,64}$/;
 const COMANDO_VALIDO = /^[A-Za-z0-9_+-]{1,40}$/;
@@ -56,6 +89,125 @@ ipcMain.handle('casa:ir', (_e, id, comando) => {
   if (!ID_VALIDO.test(String(id)) || !COMANDO_VALIDO.test(String(comando))) return { ok: false, erro: 'Pedido inválido' };
   return casa.requisitar('POST', `/ir/${encodeURIComponent(id)}/${encodeURIComponent(comando)}`);
 });
+
+// ------------------------------------------------------------------ Sistema
+// %APPDATA%\Nexo\sistema.json: a lista liberada de sites e programas
+const sistema = new Sistema({
+  arquivo: path.join(PASTA_NEXO, 'sistema.json'),
+  exemplo: path.join(__dirname, '..', 'sistema.example.json'),
+  abrirExterno: (url) => shell.openExternal(url),
+  capturarTela: capturarTelaPrincipal,
+  pastaPrints: path.join(app.getPath('pictures'), 'Nexo'),
+  notificar: (titulo, corpo) => notificar(titulo, corpo),
+});
+
+async function capturarTelaPrincipal() {
+  const tela = screen.getPrimaryDisplay();
+  // com o painel aberto ele sairia no print: recolhe e espera a animação
+  if (expandida) {
+    setExpandida(false);
+    await new Promise((r) => setTimeout(r, 350));
+  }
+  const largura = Math.round(tela.size.width * tela.scaleFactor);
+  const altura = Math.round(tela.size.height * tela.scaleFactor);
+  const fontes = await desktopCapturer.getSources({ types: ['screen'], thumbnailSize: { width: largura, height: altura } });
+  const fonte = fontes.find((f) => f.display_id === String(tela.id)) ?? fontes[0];
+  if (!fonte || fonte.thumbnail.isEmpty()) throw new Error('nenhuma tela disponível');
+  return fonte.thumbnail.toPNG();
+}
+
+const ONDE_PESQUISA = new Set(['youtube', 'google']);
+const comoInteiro = (v, min, max) => (Number.isInteger(v) && v >= min && v <= max ? v : null);
+
+ipcMain.handle('sistema:lista', () => sistema.resumo());
+ipcMain.handle('sistema:abrir-site', (_e, id) => (ID.test(String(id)) ? sistema.abrirSite(id) : { ok: false, erro: 'Pedido inválido' }));
+ipcMain.handle('sistema:abrir-app', (_e, id) => (ID.test(String(id)) ? sistema.abrirApp(id) : { ok: false, erro: 'Pedido inválido' }));
+ipcMain.handle('sistema:pesquisar', (_e, onde, termo) =>
+  ONDE_PESQUISA.has(onde) && typeof termo === 'string' ? sistema.pesquisar(onde, termo) : { ok: false, erro: 'Pedido inválido' },
+);
+ipcMain.handle('sistema:bloquear', () => sistema.bloquear());
+ipcMain.handle('sistema:print', () => sistema.print());
+ipcMain.handle('sistema:editar-lista', async () => {
+  sistema.garantirArquivo();
+  const erro = await shell.openPath(sistema.arquivo); // caminho fixo, abre no editor padrão de .json
+  return erro ? { ok: false, erro } : { ok: true };
+});
+ipcMain.handle('sistema:volume', () => assistente.requisitar('GET', '/volume'));
+ipcMain.handle('sistema:mudar-volume', (_e, pedido) => {
+  const p = pedido && typeof pedido === 'object' ? pedido : {};
+  let corpo = null;
+  if (comoInteiro(p.nivel, 0, 100) !== null) corpo = { nivel: p.nivel };
+  else if (comoInteiro(p.delta, -100, 100) !== null) corpo = { delta: p.delta };
+  else if (typeof p.mudo === 'boolean') corpo = { mudo: p.mudo };
+  if (!corpo) return { ok: false, erro: 'Pedido inválido' };
+  return assistente.requisitar('POST', '/volume', corpo);
+});
+ipcMain.handle('assistente:status', () => assistente.status);
+ipcMain.handle('assistente:reconectar', () => assistente.iniciar());
+
+// ------------------------------------------------------------------ Música
+// %APPDATA%\Nexo\musica: config.json (Client ID) e tokens.bin (cifrado com DPAPI)
+const musica = new Musica({
+  pastaDados: path.join(PASTA_NEXO, 'musica'),
+  cofre: {
+    disponivel: () => safeStorage.isEncryptionAvailable(),
+    cifrar: (texto) => safeStorage.encryptString(texto),
+    decifrar: (buf) => safeStorage.decryptString(buf),
+  },
+  abrirNavegador: (url) => shell.openExternal(url),
+  // o app vem da lista liberada (id "spotify"); sem ele, tenta o protocolo spotify:
+  abrirAppSpotify: async () => {
+    if (sistema.temApp('spotify')) return sistema.abrirApp('spotify');
+    await shell.openExternal('spotify:');
+    return { ok: true };
+  },
+});
+
+// toda chamada da Música resolve { ok, dados?, erro? } e nunca lança
+async function naMusica(fn) {
+  try {
+    return { ok: true, dados: (await fn()) ?? null };
+  } catch (e) {
+    return { ok: false, erro: e.message || String(e), status: e.status ?? 0 };
+  }
+}
+
+const TIPOS_BUSCA = new Set(['track', 'artist', 'album', 'playlist']);
+
+ipcMain.handle('musica:situacao', () => ({ ok: true, dados: musica.situacao() }));
+ipcMain.handle('musica:salvar-client-id', (_e, id) => musica.salvarClientId(typeof id === 'string' ? id : ''));
+ipcMain.handle('musica:conectar', async () => {
+  const r = await musica.conectar();
+  setExpandida(true, 'musica');
+  return r;
+});
+ipcMain.handle('musica:desconectar', async () => {
+  const { response } = await dialog.showMessageBox(janela, {
+    type: 'question',
+    buttons: ['Desconectar', 'Cancelar'],
+    defaultId: 1,
+    cancelId: 1,
+    title: 'Desconectar o Spotify',
+    message: 'Desconectar o Spotify do Nexo?',
+    detail: 'O login salvo neste PC será apagado. Para usar de novo, é só conectar outra vez.',
+  });
+  if (response !== 0) return { ok: false, cancelado: true };
+  musica.apagarTokens();
+  return { ok: true };
+});
+ipcMain.handle('musica:estado', () => naMusica(() => musica.estado()));
+ipcMain.handle('musica:tocar', (_e, pedido) => {
+  const busca = typeof pedido?.busca === 'string' ? pedido.busca : '';
+  const tipo = TIPOS_BUSCA.has(pedido?.tipo) ? pedido.tipo : 'track';
+  return naMusica(() => musica.tocar({ busca, tipo }));
+});
+ipcMain.handle('musica:continuar', () => naMusica(() => musica.continuar()));
+ipcMain.handle('musica:pausar', () => naMusica(() => musica.pausar()));
+ipcMain.handle('musica:proxima', () => naMusica(() => musica.proxima()));
+ipcMain.handle('musica:anterior', () => naMusica(() => musica.anterior()));
+ipcMain.handle('musica:volume', (_e, nivel) =>
+  comoInteiro(nivel, 0, 100) === null ? { ok: false, erro: 'Pedido inválido' } : naMusica(() => musica.volume(nivel)),
+);
 
 // ------------------------------------------------------------------ janela
 function enviar(canal, ...args) {
@@ -226,6 +378,8 @@ function montarMenu() {
   return Menu.buildFromTemplate([
     { label: 'Abrir Foco', click: () => setExpandida(true, 'foco') },
     { label: 'Abrir Casa', click: () => setExpandida(true, 'casa') },
+    { label: 'Abrir Música', click: () => setExpandida(true, 'musica') },
+    { label: 'Abrir Sistema', click: () => setExpandida(true, 'sistema') },
     { label: 'Abrir FocoAprova na web', click: () => shell.openExternal(URL_WEB_FOCO) },
     { type: 'separator' },
     {
@@ -274,12 +428,13 @@ ipcMain.handle('auth:google', (_e, urlLogin) =>
   }),
 );
 
-ipcMain.on('notificar', (_e, titulo, corpo) => {
+function notificar(titulo, corpo) {
   if (!Notification.isSupported()) return;
   const aviso = new Notification({ title: String(titulo), body: String(corpo), icon: ICONE, silent: true });
   aviso.on('failed', (_ev, erro) => console.warn('Notificação falhou:', erro));
   aviso.show();
-});
+}
+ipcMain.on('notificar', (_e, titulo, corpo) => notificar(titulo, corpo));
 
 // ------------------------------------------------------------------ ciclo de vida
 app.on('second-instance', () => {
@@ -294,8 +449,9 @@ app.whenReady().then(() => {
 
   vigiarCursor();
 
-  // a Casa sobe em paralelo; se falhar, só o módulo Casa fica "offline"
+  // os servidores sobem em paralelo; se um falhar, só o módulo dele fica "offline"
   casa.iniciar();
+  assistente.iniciar();
 
   screen.on('display-metrics-changed', reposicionar);
   screen.on('display-added', reposicionar);
@@ -316,6 +472,7 @@ app.whenReady().then(() => {
 app.on('will-quit', () => {
   globalShortcut.unregisterAll();
   casa.encerrar(); // síncrono: o Python morre junto com o Nexo
+  assistente.encerrar();
 });
 
 // sem janela visível o app continua vivo na bandeja
