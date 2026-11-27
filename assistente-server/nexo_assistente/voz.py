@@ -123,9 +123,11 @@ def testar_chave_groq(chave: str) -> tuple[bool, str]:
 
 
 class Voz:
-    def __init__(self, pasta: Path, emitir):
+    def __init__(self, pasta: Path, emitir, entendedor=None):
         self.pasta = pasta
         self.emitir = emitir  # (tipo, dados) -> None, chamado de qualquer thread
+        self.entendedor = entendedor  # etapa (c): texto -> plano de ações
+        self.falando = False  # enquanto o Nexo fala, a palavra de ativação fica pausada
         self.arq_config = pasta / "voz.json"
         self.arq_chave = pasta / "groq.key"
         self.config = self._ler_config()
@@ -321,6 +323,12 @@ class Voz:
                     bloco = self._fila.get(timeout=0.5)
                 except queue.Empty:
                     continue
+                if self.falando:
+                    if amostras:
+                        reconhecedor.Reset()
+                        historico.clear()
+                        amostras = 0
+                    continue
                 historico.append((amostras, bloco))
                 amostras += len(bloco) // 2
                 if not reconhecedor.AcceptWaveform(bloco):
@@ -417,3 +425,8 @@ class Voz:
         if DEV:
             print(f"[voz] texto: {texto}", flush=True)
         self.emitir("texto", {"texto": texto})
+        if self.entendedor:
+            plano = self.entendedor.entender(texto, chave)
+            if DEV:
+                print(f"[voz] plano ({plano.get('origem')}): {plano}", flush=True)
+            self.emitir("plano", {"texto": texto, "plano": plano})

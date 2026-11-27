@@ -549,6 +549,31 @@
   color: var(--texto2);
 }
 
+/* falando: a marca pulsa e as ondas vão no ritmo da fala */
+.voz-falando .voz-icone {
+  color: var(--destaque);
+  animation: voz-fala 0.9s ease-in-out infinite;
+}
+
+.voz-falando .voz-icone .logo-nexo {
+  height: 11px;
+}
+
+@keyframes voz-fala {
+  50% {
+    transform: scale(1.15);
+  }
+}
+
+.voz-falando .voz-ondas i {
+  animation-duration: 0.55s;
+}
+
+.voz-texto .logo-nexo,
+.voz-icone .logo-nexo {
+  height: 11px;
+}
+
 /* ondas enquanto ouve o pedido */
 .voz-ondas {
   height: 12px;

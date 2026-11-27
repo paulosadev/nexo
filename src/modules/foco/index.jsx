@@ -32,8 +32,24 @@ function usarEstado({ painelAberto }) {
   useEffect(() => {
     const p = () => pomodoroRef.current;
     const desfazer = [
-      registrarAcao('foco.iniciarPomodoro', { rotulo: 'Iniciar Pomodoro', executar: () => !p().rodando && p().iniciar() }),
-      registrarAcao('foco.pausarPomodoro', { rotulo: 'Pausar Pomodoro', executar: () => p().rodando && p().pausar() }),
+      registrarAcao('foco.iniciarPomodoro', {
+        rotulo: 'Iniciar Pomodoro',
+        descricao: 'Inicia (ou continua) o timer do Pomodoro.',
+        parametros: { type: 'object', properties: {} },
+        executar: () => {
+          if (!p().rodando) p().iniciar();
+          return { ok: true, dados: { minutos: Math.round(p().segundos / 60) } };
+        },
+      }),
+      registrarAcao('foco.pausarPomodoro', {
+        rotulo: 'Pausar Pomodoro',
+        descricao: 'Pausa o timer do Pomodoro.',
+        parametros: { type: 'object', properties: {} },
+        executar: () => {
+          if (p().rodando) p().pausar();
+          return { ok: true };
+        },
+      }),
     ];
     return () => desfazer.forEach((f) => f());
   }, []);

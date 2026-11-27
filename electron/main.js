@@ -105,6 +105,53 @@ ipcMain.handle('assistente:salvar-chave', (_e, chave) =>
   typeof chave === 'string' && chave.length <= 200 ? reqVoz('POST', '/voz/chave', { chave }) : { ok: false, erro: 'Pedido inválido' },
 );
 ipcMain.handle('assistente:ativar', () => reqVoz('POST', '/voz/ativar'));
+// etapa (c): o catálogo de ações vem da pílula (registro de ações) e vira o
+// reconhecedor local + as tools do Groq. Só dados: ids, descrições e schemas.
+ipcMain.handle('assistente:catalogo', (_e, catalogo, contexto) => {
+  if (!Array.isArray(catalogo) || catalogo.length > 200 || JSON.stringify(catalogo).length > 200000) return { ok: false, erro: 'Pedido inválido' };
+  const ctx = contexto && typeof contexto === 'object' ? contexto : {};
+  return reqVoz('POST', '/voz/catalogo', { catalogo, contexto: ctx });
+});
+ipcMain.handle('assistente:entender', (_e, texto) =>
+  typeof texto === 'string' && texto.trim() && texto.length <= 400 ? reqVoz('POST', '/voz/entender', { texto }) : { ok: false, erro: 'Pedido inválido' },
+);
+// etapa (d): a frase vira áudio (Thalita; sem internet, Maria) e volta em memória
+ipcMain.handle('assistente:falar', (_e, texto) =>
+  typeof texto === 'string' && texto.trim() && texto.length <= 400 ? reqVoz('POST', '/voz/falar', { texto }) : { ok: false, erro: 'Pedido inválido' },
+);
+ipcMain.handle('assistente:falando', (_e, ativo) => reqVoz('POST', '/voz/falando', { ativo: !!ativo }));
+ipcMain.handle('assistente:responder', (_e, dados) => {
+  const d = dados && typeof dados === 'object' ? dados : {};
+  if (typeof d.texto !== 'string' || !d.texto.trim() || d.texto.length > 400) return { ok: false, erro: 'Pedido inválido' };
+  const corpo = {
+    texto: d.texto,
+    execucoes: (Array.isArray(d.execucoes) ? d.execucoes : []).slice(0, 10),
+    rascunho: typeof d.rascunho === 'string' ? d.rascunho.slice(0, 400) : null,
+    pergunta: typeof d.pergunta === 'string' ? d.pergunta.slice(0, 400) : null,
+    aprendeu: (Array.isArray(d.aprendeu) ? d.aprendeu : []).filter((x) => typeof x === 'string').slice(0, 5),
+  };
+  if (JSON.stringify(corpo).length > 20000) return { ok: false, erro: 'Pedido grande demais' };
+  return reqVoz('POST', '/voz/responder', corpo);
+});
+ipcMain.handle('assistente:memoria', () => reqVoz('GET', '/voz/memoria'));
+// apagar o que ele aprendeu pede confirmação (padrão do app para exclusões)
+ipcMain.handle('assistente:esquecer', async (e, id) => {
+  const tudo = id === '*';
+  if (!tudo && !/^[0-9a-f]{8}$/.test(String(id))) return { ok: false, erro: 'Pedido inválido' };
+  const { response } = await dialog.showMessageBox(BrowserWindow.fromWebContents(e.sender) ?? janela, {
+    type: 'question',
+    buttons: [tudo ? 'Apagar tudo' : 'Apagar', 'Cancelar'],
+    defaultId: 1,
+    cancelId: 1,
+    message: tudo ? 'Apagar tudo o que o Nexo aprendeu?' : 'Apagar este aprendizado?',
+    detail: 'O Nexo deixa de usar isso nas próximas conversas.',
+  });
+  if (response !== 0) return { ok: false, cancelado: true };
+  return reqVoz('POST', '/voz/memoria/esquecer', tudo ? { tudo: true } : { id });
+});
+ipcMain.handle('assistente:pedido', (_e, texto) =>
+  typeof texto === 'string' && texto.trim() && texto.length <= 400 ? reqVoz('POST', '/voz/pedido', { texto }) : { ok: false, erro: 'Pedido inválido' },
+);
 const vozMuda = () => !!eventosVoz.ultimoEstado?.mudo;
 const alternarMudo = () => reqVoz('POST', '/voz', { mudo: !vozMuda() });
 

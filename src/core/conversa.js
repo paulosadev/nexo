@@ -1,0 +1,115 @@
+import { useEffect, useRef } from 'react';
+import { aoMudarAcoes, executarAcao, listarAcoes } from './acoes';
+import { fraseDoPlano } from './frases';
+
+// Etapas (c) e (d) na pílula: recebe o PLANO do assistente, executa pelo
+// registro de ações, monta uma frase curta com o resultado e fala.
+const ponte = () => window.nexo?.assistente;
+
+function base64ParaBlob(b64, mime) {
+  const bin = atob(b64);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return new Blob([bytes], { type: mime });
+}
+
+// fala a frase; enquanto fala, o assistente não escuta a palavra de ativação
+async function falar(texto) {
+  const r = await ponte()?.falar(texto);
+  if (!r?.ok) return;
+  const url = URL.createObjectURL(base64ParaBlob(r.dados.audio, r.dados.mime));
+  await ponte()?.falando(true);
+  try {
+    await new Promise((resolve) => {
+      const audio = new Audio(url);
+      audio.onended = resolve;
+      audio.onerror = resolve;
+      audio.play().catch(resolve);
+    });
+  } finally {
+    URL.revokeObjectURL(url);
+    setTimeout(() => ponte()?.falando(false), 250); // a cauda do som não acorda o Nexo
+  }
+}
+
+// resultado enxuto para a IA (sem nada além do que a ação devolveu)
+function resumo({ acao, resultado }) {
+  let dados = resultado?.dados ?? null;
+  // grande demais (ex.: estado completo do player): fica só com os campos simples e o "item"
+  if (dados && typeof dados === 'object' && JSON.stringify(dados).length > 600) {
+    const simples = Object.fromEntries(Object.entries(dados).filter(([, v]) => v === null || typeof v !== 'object'));
+    if (dados.item && typeof dados.item === 'object') simples.item = { titulo: dados.item.titulo, artista: dados.item.artista };
+    dados = simples;
+  }
+  return { acao: acao.id, args: acao.args ?? {}, ok: resultado?.ok !== false, dados, erro: resultado?.erro ?? null };
+}
+
+async function falaDaIa(texto, plano, execucoes) {
+  const r = await ponte()?.responder({
+    texto,
+    execucoes: execucoes.map(resumo),
+    rascunho: plano.resposta ?? null,
+    pergunta: plano.pergunta ?? null,
+    aprendeu: plano.aprendeu ?? [],
+  });
+  return r?.ok && r.dados?.fala ? r.dados.fala : null;
+}
+
+// contexto = { sites, apps, aparelhos } (dados das listas, sem caminhos)
+export function useConversa(voz, contexto) {
+  const contextoRef = useRef(contexto);
+  contextoRef.current = contexto;
+
+  // catálogo de ações -> assistente (reconhecedor local e tools do Groq)
+  const assinatura = JSON.stringify(contexto);
+  useEffect(() => {
+    let timer = null;
+    const enviar = () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        const catalogo = listarAcoes()
+          .filter((a) => a.parametros)
+          .map(({ id, rotulo, descricao, parametros }) => ({ id, rotulo, descricao, parametros }));
+        ponte()?.catalogo(catalogo, contextoRef.current);
+      }, 400);
+    };
+    enviar();
+    const desfazer = aoMudarAcoes(enviar);
+    // o assistente reiniciou: manda de novo
+    const desfazerStatus = ponte()?.aoMudarStatus?.((s) => s.estado === 'online' && enviar());
+    return () => {
+      clearTimeout(timer);
+      desfazer();
+      desfazerStatus?.();
+    };
+  }, [assinatura]);
+
+  // plano -> executar -> falar
+  const { mostrar } = voz;
+  useEffect(() => {
+    const p = ponte();
+    if (!p?.aoEvento) return undefined;
+    return p.aoEvento(async ({ tipo, dados }) => {
+      if (tipo !== 'plano') return;
+      const plano = dados.plano ?? { acoes: [] };
+      mostrar('pensando', { texto: dados.texto });
+      const execucoes = [];
+      for (const acao of plano.acoes ?? []) {
+        let resultado;
+        try {
+          resultado = await executarAcao(acao.id, acao.args ?? {});
+        } catch (e) {
+          resultado = { ok: false, erro: e.message };
+        }
+        execucoes.push({ acao, resultado });
+      }
+      // a fala é escrita pela IA a partir dos resultados reais; sem Groq, a reserva local
+      const frase = (await falaDaIa(dados.texto, plano, execucoes)) ?? fraseDoPlano(plano, execucoes);
+      mostrar('falando', { texto: frase });
+      await falar(frase);
+      mostrar('falou', { texto: frase });
+      // perguntou de volta: escuta a resposta sem precisar de "Oi, Nexo"
+      if (plano.pergunta) setTimeout(() => ponte()?.ativar(), 300);
+    });
+  }, [mostrar]);
+}

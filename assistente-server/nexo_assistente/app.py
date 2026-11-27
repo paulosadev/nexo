@@ -16,6 +16,9 @@ from pydantic import BaseModel, Field
 
 from . import __version__, volume
 from .config import CABECALHO_TOKEN, obter_token, pasta_dados
+from .entender import Entendedor
+from .falar import sintetizar
+from .memoria import Memoria
 from .voz import Voz
 
 TOKEN = obter_token()
@@ -37,7 +40,9 @@ class Eventos:
 
 
 eventos = Eventos()
-voz = Voz(pasta_dados(), eventos.emitir)
+memoria = Memoria(pasta_dados())
+entendedor = Entendedor(memoria)
+voz = Voz(pasta_dados(), eventos.emitir, entendedor)
 
 
 @asynccontextmanager
@@ -160,3 +165,89 @@ def ativar():
         raise HTTPException(status_code=409, detail="O assistente não está ouvindo agora")
     voz.ativar_agora()
     return {"ok": True}
+
+
+# ---------------------------------------------------------------- entender e falar (etapas c e d)
+class PedidoCatalogo(BaseModel):
+    catalogo: list[dict] = Field(max_length=200)
+    contexto: dict = Field(default_factory=dict)
+
+
+@app.post("/voz/catalogo", dependencies=[Depends(exigir_token)])
+def catalogo(pedido: PedidoCatalogo):
+    # vem da pílula (registro de ações); usado para o reconhecedor local e as tools do Groq
+    entendedor.atualizar_catalogo(pedido.catalogo, pedido.contexto)
+    return {"ok": True, "acoes": len(pedido.catalogo)}
+
+
+class PedidoTexto(BaseModel):
+    texto: str = Field(min_length=1, max_length=400)
+
+
+@app.post("/voz/entender", dependencies=[Depends(exigir_token)])
+def entender(pedido: PedidoTexto):
+    # mesmo caminho da voz, para testar digitando (e para as Rotinas no futuro)
+    return entendedor.entender(pedido.texto, voz.chave())
+
+
+@app.post("/voz/falar", dependencies=[Depends(exigir_token)])
+def falar(pedido: PedidoTexto):
+    import base64
+
+    audio, mime, nome = sintetizar(pedido.texto)
+    return {"audio": base64.b64encode(audio).decode("ascii"), "mime": mime, "voz": nome}
+
+
+class PedidoFalando(BaseModel):
+    ativo: bool
+
+
+@app.post("/voz/falando", dependencies=[Depends(exigir_token)])
+def falando(pedido: PedidoFalando):
+    voz.falando = pedido.ativo
+    return {"ok": True}
+
+
+@app.post("/voz/pedido", dependencies=[Depends(exigir_token)])
+def pedido_digitado(pedido: PedidoTexto):
+    # pedido digitado: mesmo caminho da voz (texto -> plano -> a pílula executa e fala)
+    texto = pedido.texto.strip()
+    eventos.emitir("texto", {"texto": texto})
+    plano = entendedor.entender(texto, voz.chave())
+    eventos.emitir("plano", {"texto": texto, "plano": plano})
+    return plano
+
+
+# ---------------------------------------------------------------- fala escrita pela IA e memória
+class PedidoResposta(BaseModel):
+    texto: str = Field(min_length=1, max_length=400)
+    execucoes: list[dict] = Field(default_factory=list, max_length=10)
+    rascunho: str | None = Field(default=None, max_length=400)
+    pergunta: str | None = Field(default=None, max_length=400)
+    aprendeu: list[str] = Field(default_factory=list, max_length=5)
+
+
+@app.post("/voz/responder", dependencies=[Depends(exigir_token)])
+def responder(pedido: PedidoResposta):
+    # a fala vem da IA (sem frases fixas); None = a pílula usa a reserva local
+    fala = entendedor.responder(pedido.texto, pedido.execucoes, pedido.rascunho, pedido.pergunta, pedido.aprendeu, voz.chave())
+    return {"fala": fala}
+
+
+@app.get("/voz/memoria", dependencies=[Depends(exigir_token)])
+def ver_memoria():
+    return {"fatos": memoria.fatos}
+
+
+class PedidoEsquecer(BaseModel):
+    id: str | None = Field(default=None, max_length=20)
+    tudo: bool = False
+
+
+@app.post("/voz/memoria/esquecer", dependencies=[Depends(exigir_token)])
+def esquecer(pedido: PedidoEsquecer):
+    if pedido.tudo:
+        memoria.limpar()
+    elif pedido.id:
+        memoria.esquecer(id_=pedido.id)
+    return {"fatos": memoria.fatos}

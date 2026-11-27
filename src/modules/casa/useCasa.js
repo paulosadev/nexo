@@ -31,7 +31,12 @@ export function useCasa({ painelAberto }) {
     }
   }, []);
 
-  // só consulta com o painel aberto: fechado, a barra não mostra nada da Casa
+  // a voz precisa dos nomes dos aparelhos: lê uma vez assim que a Casa fica online
+  useEffect(() => {
+    if (online) carregar();
+  }, [online, carregar]);
+
+  // com o painel aberto, mantém atualizado (fechado, a barra não mostra nada da Casa)
   useEffect(() => {
     if (!painelAberto || !online) return undefined;
     carregar();
@@ -63,18 +68,42 @@ export function useCasa({ painelAberto }) {
   const alternar = useCallback((id) => executar(id, () => casaApi.alternar(id)), [executar]);
   const comando = useCallback((id, cmd) => executar(id, () => casaApi.ir(id, cmd)), [executar]);
 
-  // ações para as Rotinas (fase 2)
+  // ações para o assistente e as Rotinas. Aceitam ({ aparelho }) ou (id) posicional.
+  // Os enums vêm dos aparelhos atuais: registra de novo quando a lista muda.
+  const idsAparelhos = dispositivos?.map((d) => d.id).join(',') ?? '';
+  const idsIr = dispositivos?.filter((d) => d.comandos?.length).map((d) => d.id).join(',') ?? '';
   useEffect(() => {
+    const ids = idsAparelhos ? idsAparelhos.split(',') : [];
+    const comIr = idsIr ? idsIr.split(',') : [];
+    const alvo = (a) => (typeof a === 'object' && a ? a.aparelho : a);
+    const esquema = (enumIds) => ({ type: 'object', properties: { aparelho: { type: 'string', enum: enumIds } }, required: ['aparelho'] });
     const desfazer = [
-      registrarAcao('casa.ligar', { rotulo: 'Ligar aparelho', executar: (id) => executar(id, () => casaApi.ligar(id)) }),
+      registrarAcao('casa.ligar', {
+        rotulo: 'Ligar aparelho',
+        descricao: 'Liga um aparelho da casa que tem liga/desliga (luz, tomada).',
+        parametros: esquema(ids),
+        executar: (a) => executar(alvo(a), () => casaApi.ligar(alvo(a))),
+      }),
       registrarAcao('casa.desligar', {
         rotulo: 'Desligar aparelho',
-        executar: (id) => executar(id, () => casaApi.desligar(id)),
+        descricao: 'Desliga um aparelho da casa que tem liga/desliga (luz, tomada).',
+        parametros: esquema(ids),
+        executar: (a) => executar(alvo(a), () => casaApi.desligar(alvo(a))),
       }),
-      registrarAcao('casa.ir', { rotulo: 'Comando infravermelho', executar: (id, cmd) => comando(id, cmd) }),
+      registrarAcao('casa.ir', {
+        rotulo: 'Comando infravermelho',
+        descricao:
+          'Envia um comando infravermelho (ar-condicionado, projetor). Comandos comuns: ligar, desligar, temp_mais, temp_menos, frio, quente, PowerOn, Power, Volume+, Volume-.',
+        parametros: {
+          type: 'object',
+          properties: { aparelho: { type: 'string', enum: comIr }, comando: { type: 'string', maxLength: 40 } },
+          required: ['aparelho', 'comando'],
+        },
+        executar: (a, cmd) => (typeof a === 'object' && a ? comando(a.aparelho, a.comando) : comando(a, cmd)),
+      }),
     ];
     return () => desfazer.forEach((f) => f());
-  }, [executar, comando]);
+  }, [executar, comando, idsAparelhos, idsIr]);
 
   useEffect(() => () => Object.values(timersErro.current).forEach(clearTimeout), []);
 

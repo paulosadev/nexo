@@ -27,6 +27,15 @@ export default function Assistente() {
   const [chave, setChave] = useState('');
   const [msgChave, setMsgChave] = useState(null);
   const [salvando, setSalvando] = useState(false);
+  const [pedido, setPedido] = useState('');
+  const [aprendido, setAprendido] = useState(null);
+  const carregarMemoria = useCallback(() => a().memoria().then((r) => r?.ok && setAprendido(r.dados.fatos)), []);
+  useEffect(() => {
+    carregarMemoria();
+    // conversou? recarrega (a IA pode ter aprendido algo)
+    return a().aoEvento?.(({ tipo }) => tipo === 'plano' && setTimeout(carregarMemoria, 1500));
+  }, [carregarMemoria]);
+  const esquecer = (id) => a().esquecer(id).then((r) => r?.ok && setAprendido(r.dados.fatos));
 
   const carregarMics = useCallback(() => a().microfones().then((r) => r?.ok && setMics(r.dados.microfones)), []);
   useEffect(() => {
@@ -88,6 +97,50 @@ export default function Assistente() {
         <Linha icone={IconeAssistente} titulo="Microfone mudo" descricao="Fecha o microfone de verdade (o indicador do Windows apaga). Também na pílula e na bandeja.">
           <Interruptor ligado={!!s?.mudo} rotulo="Microfone mudo" aoMudar={(v) => a().configurar({ mudo: v })} />
         </Linha>
+      </Grupo>
+
+      <Grupo titulo="Testar sem falar">
+        <Linha icone={IconeAssistente} titulo="Digitar um pedido" descricao="Segue o mesmo caminho da voz: o Nexo entende, executa e responde falando.">
+          <form
+            style={{ display: 'flex', gap: 8 }}
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (pedido.trim()) a().pedido(pedido.trim()).then(() => setPedido(''));
+            }}
+          >
+            <input
+              className="cfg-texto"
+              style={{ width: 240 }}
+              value={pedido}
+              onChange={(e) => setPedido(e.target.value)}
+              placeholder="Ex.: que horas são?"
+              maxLength={400}
+              aria-label="Pedido digitado"
+            />
+            <Botao primario type="submit" disabled={!pedido.trim()}>
+              Enviar
+            </Botao>
+          </form>
+        </Linha>
+      </Grupo>
+
+      <Grupo titulo="O que o Nexo aprendeu">
+        {aprendido?.length === 0 && (
+          <p className="cfg-dica">
+            Nada ainda. Ensine falando, por exemplo: “Oi, Nexo, me chama de Paulo” ou “quando eu disser modo estudo, liga a luz e começa o
+            Pomodoro”.
+          </p>
+        )}
+        {aprendido?.map((f) => (
+          <Linha key={f.id} icone={IconeAssistente} titulo={f.fato} descricao={new Date(f.em * 1000).toLocaleDateString('pt-BR')}>
+            <Botao onClick={() => esquecer(f.id)}>Apagar</Botao>
+          </Linha>
+        ))}
+        {aprendido?.length > 0 && (
+          <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 6 }}>
+            <Botao onClick={() => esquecer('*')}>Apagar tudo</Botao>
+          </div>
+        )}
       </Grupo>
 
       <Grupo titulo="Transcrição (Groq)">

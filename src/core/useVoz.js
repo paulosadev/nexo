@@ -4,7 +4,7 @@ import { usePreferencias } from './usePreferencias';
 // Estado da voz vindo do servidor do assistente (via processo principal):
 //   estado: iniciando | baixando_modelo | ouvindo | gravando | transcrevendo | mudo | indisponivel | erro
 // e a "fase" do último pedido, para a pílula: ativado -> transcrevendo -> texto/erro/nada.
-const TEMPO_FASE = { texto: 7000, erro: 7000, nada: 3500 };
+const TEMPO_FASE = { erro: 7000, nada: 3500, falou: 2500, pensando: 20000, falando: 30000 }; // pensando/falando: só segurança
 const ponte = () => window.nexo?.assistente;
 
 let bipe = null;
@@ -45,7 +45,7 @@ export function useVoz() {
         return mostrar('ativado');
       }
       if (tipo === 'transcrevendo') return mostrar('transcrevendo');
-      if (tipo === 'texto') return mostrar('texto', { texto: dados.texto });
+      if (tipo === 'texto') return mostrar('pensando', { texto: dados.texto });
       if (tipo === 'erro') return mostrar('erro', { mensagem: dados.mensagem, erroTipo: dados.tipo });
       if (tipo === 'nada') return mostrar('nada', { mensagem: dados.mensagem });
     });
@@ -57,5 +57,5 @@ export function useVoz() {
 
   const alternarMudo = useCallback(() => ponte()?.configurar({ mudo: !servidor?.mudo }), [servidor?.mudo]);
 
-  return { servidor, fase, alternarMudo, ativar: () => ponte()?.ativar() };
+  return { servidor, fase, mostrar, alternarMudo, ativar: () => ponte()?.ativar() };
 }

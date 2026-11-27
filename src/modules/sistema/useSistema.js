@@ -164,9 +164,12 @@ export function useSistema({ painelAberto }) {
       }),
       registrarAcao('sistema.horaData', {
         rotulo: 'Hora e data',
-        descricao: 'Diz a hora e a data de agora.',
+        descricao: 'Consulta a hora e a data de agora (responda só o que foi perguntado).',
         parametros: { type: 'object', properties: {} },
-        executar: () => ({ ok: true, dados: horaEData() }),
+        executar: () => {
+          const { hora, data } = horaEData();
+          return { ok: true, dados: { hora, data } };
+        },
       }),
     ];
     return () => desfazer.forEach((f) => f());

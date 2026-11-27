@@ -3,6 +3,7 @@ import { MODULOS } from './core/modulos';
 import { useJanela } from './core/useJanela';
 import { usePreferencias } from './core/usePreferencias';
 import { useVoz } from './core/useVoz';
+import { useConversa } from './core/conversa';
 import Notch from './core/Notch';
 
 // o que cada opção de "o que mostrar na pílula fechada" deixa aparecer
@@ -23,6 +24,20 @@ export default function App() {
   for (const m of MODULOS) {
     estados[m.id] = m.usarEstado({ painelAberto: janela.expandida && janela.modulo === m.id });
   }
+
+  // conversa por voz: o catálogo de ações e as listas (sem caminhos) vão para o assistente
+  const lista = estados.sistema?.lista;
+  useConversa(voz, {
+    sites: (lista?.sites ?? []).map(({ id, nome, apelidos }) => ({ id, nome, apelidos })),
+    apps: (lista?.apps ?? []).map(({ id, nome, apelidos }) => ({ id, nome, apelidos })),
+    aparelhos: (estados.casa?.dispositivos ?? []).map((d) => ({
+      id: d.id,
+      nome: d.nome,
+      tipo: d.tipo,
+      liga_desliga: !!d.liga_desliga,
+      comandos: (d.comandos ?? []).map((c) => ({ id: c.id, rotulo: c.rotulo })),
+    })),
+  });
 
   // reduzir animações: a preferência do Nexo soma com a do Windows (prefers-reduced-motion)
   useEffect(() => {
