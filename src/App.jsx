@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { MODULOS } from './core/modulos';
 import { useJanela } from './core/useJanela';
 import { usePreferencias } from './core/usePreferencias';
+import { useVoz } from './core/useVoz';
 import Notch from './core/Notch';
 
 // o que cada opção de "o que mostrar na pílula fechada" deixa aparecer
@@ -15,6 +16,7 @@ const NA_PILULA = {
 export default function App() {
   const janela = useJanela();
   const prefs = usePreferencias();
+  const voz = useVoz();
 
   // MODULOS é uma lista fixa, então os hooks são chamados sempre na mesma ordem
   const estados = {};
@@ -34,5 +36,5 @@ export default function App() {
     .filter(Boolean)
     .map((m) => (m.Indicador && !permitidos.includes(m.id) ? { ...m, Indicador: null } : m));
 
-  return <Notch modulos={modulos} estados={estados} janela={janela} />;
+  return <Notch modulos={modulos} estados={estados} janela={janela} voz={voz} />;
 }

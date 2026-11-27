@@ -884,3 +884,60 @@ body {
     animation: none;
   }
 }
+
+/* Slider */
+.cfg-deslizante {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 12px;
+  color: var(--texto2);
+}
+
+.cfg-deslizante input {
+  width: 200px;
+  height: 4px;
+  padding: 0;
+  border: 0;
+  border-radius: 2px;
+  appearance: none;
+  background: linear-gradient(to right, var(--cfg-acento) var(--pct), rgba(255, 255, 255, 0.3) var(--pct));
+  cursor: pointer;
+}
+
+.cfg-deslizante input::-webkit-slider-thumb {
+  appearance: none;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #454545;
+  border: 5px solid #454545;
+  box-shadow: inset 0 0 0 4px var(--cfg-acento), 0 0 0 1px rgba(255, 255, 255, 0.12);
+  transition: box-shadow 0.12s;
+}
+
+.cfg-deslizante input:hover::-webkit-slider-thumb {
+  box-shadow: inset 0 0 0 3px var(--cfg-acento), 0 0 0 1px rgba(255, 255, 255, 0.12);
+}
+
+.cfg-deslizante output {
+  width: 26px;
+  text-align: right;
+  color: var(--texto);
+  font-variant-numeric: tabular-nums;
+}
+
+.cfg-ultimo-texto {
+  font-style: italic;
+  color: var(--texto);
+}
+
+/* nomes longos (ex.: microfone) não espremem a descrição */
+.cfg-linha-texto {
+  min-width: 220px;
+}
+
+.cfg-escolha select {
+  max-width: 340px;
+  text-overflow: ellipsis;
+}

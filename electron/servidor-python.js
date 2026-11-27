@@ -54,7 +54,7 @@ function executar(cmd, args, timeout = 15000) {
 const esperar = (ms) => new Promise((r) => setTimeout(r, ms));
 
 class ServidorPython extends EventEmitter {
-  constructor({ perfil, pastaServidor, pastaDados, porta, python } = {}) {
+  constructor({ perfil, pastaServidor, pastaDados, porta, python, dev } = {}) {
     super();
     this.perfil = PERFIS[perfil];
     if (!this.perfil) throw new Error(`Perfil de servidor desconhecido: ${perfil}`);
@@ -63,6 +63,7 @@ class ServidorPython extends EventEmitter {
     this.pastaDados = pastaDados;
     this.porta = porta;
     this.pythonPreferido = python || process.env.NEXO_PYTHON || null;
+    this.dev = !!dev;
     this.base = `http://${HOST}:${porta}`;
     this.proc = null;
     this.pidServidor = null;
@@ -149,6 +150,8 @@ class ServidorPython extends EventEmitter {
         [this.perfil.envPorta]: String(this.porta),
         PYTHONUNBUFFERED: '1',
         PYTHONIOENCODING: 'utf-8',
+        // dev: o assistente loga o texto reconhecido (nunca áudio); instalado, nada
+        ...(this.dev ? { NEXO_DEV: '1' } : {}),
       },
     });
     this.proc = proc;

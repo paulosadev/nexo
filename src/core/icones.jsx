@@ -288,3 +288,22 @@ export const IconeTv = (p) => (
     <path d="m9 2 3 3 3-3" />
   </Svg>
 );
+
+export const IconeMicrofone = (p) => (
+  <Svg {...p}>
+    <rect x="9" y="3" width="6" height="11" rx="3" />
+    <path d="M5.5 11a6.5 6.5 0 0 0 13 0" />
+    <path d="M12 17.5V21" />
+  </Svg>
+);
+
+export const IconeMicrofoneMudo = (p) => (
+  <Svg {...p}>
+    <path d="M15 9.3V6a3 3 0 0 0-5.7-1.3" />
+    <path d="M9 9v2a3 3 0 0 0 4.9 2.3" />
+    <path d="M5.5 11a6.5 6.5 0 0 0 10.6 5" />
+    <path d="M18.4 12.4c.07-.45.1-.9.1-1.4" />
+    <path d="M12 17.5V21" />
+    <path d="m3 3 18 18" />
+  </Svg>
+);

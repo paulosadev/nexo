@@ -249,3 +249,28 @@ export function Dialogo({ aberto, titulo, texto, confirmar = 'Excluir', aoConfir
     </dialog>
   );
 }
+
+// Slider (WinUI): trilho fino, parte cheia em azul; salva ao soltar
+export function Deslizante({ valor, min = 0, max = 100, aoMudar, rotulo, rotulosPontas }) {
+  const [local, setLocal] = useState(valor ?? min);
+  useEffect(() => setLocal(valor ?? min), [valor, min]);
+  const pct = ((local - min) / (max - min)) * 100;
+  return (
+    <span className="cfg-deslizante">
+      {rotulosPontas && <small>{rotulosPontas[0]}</small>}
+      <input
+        type="range"
+        min={min}
+        max={max}
+        value={local}
+        aria-label={rotulo}
+        style={{ '--pct': `${pct}%` }}
+        onChange={(e) => setLocal(Number(e.target.value))}
+        onPointerUp={() => local !== valor && aoMudar(local)}
+        onKeyUp={() => local !== valor && aoMudar(local)}
+      />
+      {rotulosPontas && <small>{rotulosPontas[1]}</small>}
+      <output>{local}</output>
+    </span>
+  );
+}

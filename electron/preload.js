@@ -72,6 +72,13 @@ contextBridge.exposeInMainWorld('nexo', {
     status: () => ipcRenderer.invoke('assistente:status'),
     reconectar: () => ipcRenderer.invoke('assistente:reconectar'),
     aoMudarStatus: (callback) => ouvir('assistente:status', callback),
+    // voz
+    voz: () => ipcRenderer.invoke('assistente:voz'),
+    microfones: () => ipcRenderer.invoke('assistente:microfones'),
+    configurar: (pedido) => ipcRenderer.invoke('assistente:configurar', pedido),
+    salvarChave: (chave) => ipcRenderer.invoke('assistente:salvar-chave', chave),
+    ativar: () => ipcRenderer.invoke('assistente:ativar'),
+    aoEvento: (callback) => ouvir('assistente:evento', callback),
   },
   // Música: os tokens do Spotify nunca chegam aqui
   musica: {

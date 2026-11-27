@@ -1,5 +1,6 @@
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { IconeEngrenagem, IconeSeta, LogoNexo } from './icones';
+import { IconeEngrenagem, IconeMicrofone, IconeMicrofoneMudo, IconeSeta, LogoNexo } from './icones';
+import IndicadorVoz, { vozNaPilula } from './IndicadorVoz';
 
 const api = () => window.nexo?.janela;
 const DURACAO_TROCA_MS = 260;
@@ -62,7 +63,7 @@ function usePaineis(modulos, expandida, modulo) {
 // painel aberto; o que se vê é recortado por clip-path (pílula fechada ↔ painel).
 // Abrir e fechar anima só o recorte, opacidade e transform: nada de layout, então
 // o conteúdo não treme. Duas camadas: o conteúdo da pílula e o do painel.
-export default function Notch({ modulos, estados, janela }) {
+export default function Notch({ modulos, estados, janela, voz }) {
   const { expandida, modulo } = janela;
   const refPilula = useRef(null);
   const larguraPilula = useAreaDaPilula(refPilula);
@@ -71,7 +72,10 @@ export default function Notch({ modulos, estados, janela }) {
   // indicadores da pílula fechada (timer, música...). Com mais de um, ficam lado
   // a lado com um divisor fino e os que têm versão compacta usam essa versão.
   const indicadores = modulos.filter((m) => m.Indicador && (m.indicadorAtivo ? m.indicadorAtivo(estados[m.id]) : true));
-  const compacto = indicadores.length > 1;
+  // a voz (ouvindo, entendendo, texto, erro) tem prioridade: os outros somem enquanto ela fala
+  const infoVoz = vozNaPilula(voz);
+  const vozEmFoco = infoVoz && !infoVoz.discreto;
+  const compacto = indicadores.length > 1 || !!infoVoz;
   const indiceAtivo = Math.max(0, modulos.findIndex((m) => m.id === modulo));
 
   const menu = (e) => {
@@ -105,9 +109,10 @@ export default function Notch({ modulos, estados, janela }) {
                 <LogoNexo />
                 <span className="marca-nome">Nexo</span>
                 <span className="indicadores">
-                  {indicadores.map((m, i) => (
+                  {infoVoz && <IndicadorVoz info={infoVoz} />}
+                  {!vozEmFoco && indicadores.map((m, i) => (
                     <Fragment key={m.id}>
-                      {i > 0 && <span className="indicador-divisor" />}
+                      {(i > 0 || infoVoz) && <span className="indicador-divisor" />}
                       <m.Indicador estado={estados[m.id]} compacto={compacto} />
                     </Fragment>
                   ))}
@@ -144,6 +149,22 @@ export default function Notch({ modulos, estados, janela }) {
                 })}
               </nav>
 
+              <span className="barra-acoes">
+              <button
+                className={`botao-menu botao-voz${voz?.servidor?.mudo ? ' mudo' : ''}${voz?.servidor?.estado === 'indisponivel' ? ' indisponivel' : ''}`}
+                onClick={voz?.alternarMudo}
+                aria-pressed={!!voz?.servidor?.mudo}
+                aria-label={voz?.servidor?.mudo ? 'Ligar o microfone' : 'Silenciar o microfone'}
+                title={
+                  voz?.servidor?.estado === 'indisponivel'
+                    ? 'Microfone indisponível'
+                    : voz?.servidor?.mudo
+                      ? 'Microfone mudo (clique para ligar)'
+                      : 'Ouvindo "Oi, Nexo" (clique para silenciar)'
+                }
+              >
+                {voz?.servidor?.mudo || voz?.servidor?.estado === 'indisponivel' ? <IconeMicrofoneMudo tamanho={16} /> : <IconeMicrofone tamanho={16} />}
+              </button>
               <button
                 className="botao-menu"
                 onClick={() => window.nexo?.app?.configuracoes()}
@@ -152,6 +173,7 @@ export default function Notch({ modulos, estados, janela }) {
               >
                 <IconeEngrenagem tamanho={16} />
               </button>
+              </span>
             </div>
 
             <div className="notch-painel">

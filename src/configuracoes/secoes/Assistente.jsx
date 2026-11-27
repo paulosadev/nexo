@@ -1,18 +1,115 @@
-import { Cabecalho } from '../controles';
-import { IconeAssistente } from '../icones';
+import { useCallback, useEffect, useState } from 'react';
+import { useVoz } from '../../core/useVoz';
+import { Botao, Cabecalho, Deslizante, Escolha, Grupo, Interruptor, Linha } from '../controles';
+import { IconeAssistente, IconeChave, IconeMovimento } from '../icones';
 
-// Preenchida na etapa (b): microfone, sensibilidade da palavra de ativação, voz e mudo.
+const a = () => window.nexo.assistente;
+
+const ESTADO = {
+  iniciando: 'Iniciando…',
+  baixando_modelo: 'Baixando o modelo de voz (uma vez só)…',
+  ouvindo: 'Ouvindo "Oi, Nexo" (só aqui no PC)',
+  gravando: 'Gravando o pedido…',
+  transcrevendo: 'Transcrevendo…',
+  mudo: 'Microfone mudo (fechado)',
+  indisponivel: 'Microfone indisponível: esperando ele voltar',
+  erro: 'Com erro',
+};
+
+// Microfone, sensibilidade da palavra de ativação, mudo e chave do Groq.
+// A voz das respostas entra numa etapa seguinte.
 export default function Assistente() {
+  const voz = useVoz();
+  const s = voz.servidor;
+  const [mics, setMics] = useState([]);
+  const [chave, setChave] = useState('');
+  const [msgChave, setMsgChave] = useState(null);
+  const [salvando, setSalvando] = useState(false);
+
+  const carregarMics = useCallback(() => a().microfones().then((r) => r?.ok && setMics(r.dados.microfones)), []);
+  useEffect(() => {
+    carregarMics();
+  }, [carregarMics, s?.estado]);
+
+  async function salvarChave() {
+    setSalvando(true);
+    const r = await a().salvarChave(chave.trim());
+    setSalvando(false);
+    if (r.ok) {
+      setMsgChave({ ok: r.dados.ok, texto: r.dados.mensagem });
+      setChave('');
+    } else setMsgChave({ ok: false, texto: r.erro });
+  }
+
+  const opcoesMic = mics.map((m) => ({ valor: m, rotulo: m.replace('�', '®') }));
+  if (s?.microfone && !mics.includes(s.microfone)) opcoesMic.unshift({ valor: s.microfone, rotulo: `${s.microfone} (desconectado)` });
+
   return (
     <>
-      <Cabecalho titulo="Assistente" descricao="Comandos de voz com “Oi, Nexo”." />
-      <div className="cfg-em-breve">
-        <span className="cfg-em-breve-icone">
-          <IconeAssistente tamanho={30} />
-        </span>
-        <strong>Disponível em breve</strong>
-        <p>Aqui vão ficar o microfone, a sensibilidade da palavra de ativação, a voz das respostas e o modo mudo.</p>
-      </div>
+      <Cabecalho titulo="Assistente" descricao="Diga “Oi, Nexo” e faça o pedido. Enquanto espera a palavra, nenhum áudio sai do PC." />
+      {s?.erroBibliotecas && <p className="cfg-erro bloco">{s.erroBibliotecas}</p>}
+
+      <Grupo titulo="Escuta">
+        <Linha
+          icone={IconeAssistente}
+          titulo={ESTADO[s?.estado] ?? 'Conectando ao assistente…'}
+          descricao={
+            s?.estado === 'erro' || s?.estado === 'indisponivel'
+              ? s?.detalhe
+              : s?.ultimoTexto
+                ? <>Último pedido: <span className="cfg-ultimo-texto">“{s.ultimoTexto}”</span></>
+                : 'Também dá para testar sem a palavra de ativação.'
+          }
+        >
+          <Botao onClick={voz.ativar} disabled={s?.estado !== 'ouvindo'}>
+            Falar agora
+          </Botao>
+        </Linha>
+        <Linha
+          icone={IconeAssistente}
+          titulo="Microfone"
+          descricao="O Nexo usa sempre este, mesmo se o Windows trocar o padrão (ex.: fone com microfone). Se ele sumir, a escuta pausa até ele voltar."
+        >
+          <Escolha valor={s?.microfone ?? ''} opcoes={opcoesMic} rotulo="Microfone" aoMudar={(m) => a().configurar({ microfone: m })} />
+        </Linha>
+        <Linha icone={IconeMovimento} titulo="Sensibilidade do “Oi, Nexo”" descricao="Mais alta: atende mesmo falando baixo, mas pode acordar sem querer.">
+          <Deslizante
+            valor={s?.sensibilidade}
+            rotulo="Sensibilidade"
+            rotulosPontas={['Menos', 'Mais']}
+            aoMudar={(v) => a().configurar({ sensibilidade: v })}
+          />
+        </Linha>
+        <Linha icone={IconeAssistente} titulo="Microfone mudo" descricao="Fecha o microfone de verdade (o indicador do Windows apaga). Também na pílula e na bandeja.">
+          <Interruptor ligado={!!s?.mudo} rotulo="Microfone mudo" aoMudar={(v) => a().configurar({ mudo: v })} />
+        </Linha>
+      </Grupo>
+
+      <Grupo titulo="Transcrição (Groq)">
+        <Linha
+          icone={IconeChave}
+          titulo="Chave do Groq"
+          descricao={
+            msgChave?.texto ??
+            (s?.temChave ? 'Chave salva neste PC (%APPDATA%\\Nexo\\assistente). Cole outra para trocar.' : 'Crie em console.groq.com > API Keys e cole aqui. Ela não sai deste PC.')
+          }
+        >
+          <input
+            className="cfg-texto mono"
+            type="password"
+            style={{ width: 220 }}
+            value={chave}
+            placeholder={s?.temChave ? '•••••••••••••• (salva)' : 'gsk_…'}
+            onChange={(e) => setChave(e.target.value)}
+            autoComplete="off"
+            spellCheck={false}
+            aria-label="Chave do Groq"
+          />
+          <Botao primario onClick={salvarChave} disabled={!chave.trim() || salvando}>
+            {salvando ? 'Testando…' : 'Salvar'}
+          </Botao>
+        </Linha>
+      </Grupo>
     </>
   );
 }

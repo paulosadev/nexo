@@ -24,6 +24,7 @@ const { Musica } = require('./musica');
 const { Preferencias } = require('./preferencias');
 const { Icones } = require('./icones');
 const { registrarConfiguracoes } = require('./configuracoes');
+const { EventosAssistente } = require('./assistente-eventos');
 
 // A janela tem SEMPRE o tamanho do maior painel e fica colada no topo (y da
 // área útil do monitor principal), centralizada. Recolhida, só a barra recebe
@@ -73,11 +74,39 @@ casa.on('status', (status) => enviar('casa:status', status));
 // %APPDATA%\Nexo\assistente: processo à parte; se cair, Casa e Foco seguem
 const assistente = new ServidorPython({
   perfil: 'assistente',
+  dev: !app.isPackaged,
   porta: PORTA_DEV('NEXO_ASSISTENTE_PORTA'),
   pastaServidor: pastaRecursos('assistente-server'),
   pastaDados: path.join(PASTA_NEXO, 'assistente'),
 });
 assistente.on('status', (status) => enviar('assistente:status', status));
+
+// ---- voz: eventos do assistente (estado, "ativado", texto, erro) para as janelas
+const eventosVoz = new EventosAssistente({
+  servidor: assistente,
+  aoEvento: (ev) => {
+    enviarTodos('assistente:evento', ev);
+  },
+});
+const reqVoz = (metodo, caminho, corpo) => assistente.requisitar(metodo, caminho, corpo);
+ipcMain.handle('assistente:voz', () => reqVoz('GET', '/voz'));
+ipcMain.handle('assistente:microfones', () => reqVoz('GET', '/voz/microfones'));
+ipcMain.handle('assistente:configurar', (_e, pedido) => {
+  const p = pedido && typeof pedido === 'object' ? pedido : {};
+  const corpo = {};
+  if (typeof p.microfone === 'string' && p.microfone.length <= 200) corpo.microfone = p.microfone;
+  if (Number.isInteger(p.sensibilidade) && p.sensibilidade >= 0 && p.sensibilidade <= 100) corpo.sensibilidade = p.sensibilidade;
+  if (typeof p.mudo === 'boolean') corpo.mudo = p.mudo;
+  if (!Object.keys(corpo).length) return { ok: false, erro: 'Pedido inválido' };
+  return reqVoz('POST', '/voz', corpo);
+});
+// a chave passa uma vez pela interface (o usuário cola) e fica só com o servidor; nunca é lida de volta
+ipcMain.handle('assistente:salvar-chave', (_e, chave) =>
+  typeof chave === 'string' && chave.length <= 200 ? reqVoz('POST', '/voz/chave', { chave }) : { ok: false, erro: 'Pedido inválido' },
+);
+ipcMain.handle('assistente:ativar', () => reqVoz('POST', '/voz/ativar'));
+const vozMuda = () => !!eventosVoz.ultimoEstado?.mudo;
+const alternarMudo = () => reqVoz('POST', '/voz', { mudo: !vozMuda() });
 
 const ID_VALIDO = /^[A-Za-z0-9_-]{1,64}$/;
 const COMANDO_VALIDO = /^[A-Za-z0-9_+-]{1,40}$/;
@@ -636,6 +665,7 @@ function montarMenu() {
     { label: 'Abrir FocoAprova na web', click: () => shell.openExternal(URL_WEB_FOCO) },
     { type: 'separator' },
     { label: 'Configurações…', accelerator: ATALHO_CONFIG, click: () => configuracoes.abrir() },
+    { label: 'Microfone mudo', type: 'checkbox', checked: vozMuda(), click: () => alternarMudo() },
     {
       label: 'Mostrar barra no topo',
       type: 'checkbox',
@@ -709,6 +739,7 @@ app.whenReady().then(() => {
   // os servidores sobem em paralelo; se um falhar, só o módulo dele fica "offline"
   casa.iniciar();
   assistente.iniciar();
+  eventosVoz.iniciar();
 
   screen.on('display-metrics-changed', reposicionar);
   screen.on('display-added', reposicionar);
@@ -735,6 +766,7 @@ app.on('before-quit', () => clearInterval(vigiaCursor));
 app.on('will-quit', () => {
   globalShortcut.unregisterAll();
   casa.encerrar(); // síncrono: o Python morre junto com o Nexo
+  eventosVoz.parar();
   assistente.encerrar();
 });
 

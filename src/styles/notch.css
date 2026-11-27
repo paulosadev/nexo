@@ -413,6 +413,126 @@
   scale: 0.92;
 }
 
+.barra-acoes {
+  display: flex;
+  gap: 2px;
+}
+
+/* microfone: azul ouvindo, vermelho mudo, âmbar indisponível */
+.botao-voz {
+  color: var(--destaque);
+}
+
+.botao-voz.mudo {
+  color: var(--perigo);
+}
+
+.botao-voz.indisponivel {
+  color: var(--ambar);
+}
+
+.botao-voz:hover svg {
+  transform: none;
+}
+
+/* ---------- voz na pílula fechada ---------- */
+.indicador-voz {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 260px;
+  font-size: 11.5px;
+  font-weight: 600;
+  animation: im-entrar 0.3s var(--curva) both;
+}
+
+.voz-icone {
+  width: 18px;
+  height: 18px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  color: var(--destaque);
+}
+
+.voz-gravando .voz-icone {
+  background: var(--destaque);
+  color: #06223f;
+  box-shadow: 0 0 0 0 rgba(155, 203, 255, 0.6);
+  animation: voz-pulso 1.2s ease-out infinite;
+}
+
+@keyframes voz-pulso {
+  to {
+    box-shadow: 0 0 0 7px rgba(155, 203, 255, 0);
+  }
+}
+
+.voz-gravando .voz-texto,
+.voz-pensando .voz-texto {
+  color: var(--destaque);
+}
+
+.voz-pensando .voz-icone {
+  animation: aguardando-voz 1s ease-in-out infinite;
+}
+
+@keyframes aguardando-voz {
+  50% {
+    opacity: 0.35;
+  }
+}
+
+.voz-texto {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--texto);
+}
+
+.voz-erro .voz-icone,
+.voz-erro .voz-texto {
+  color: var(--perigo);
+}
+
+.voz-mudo .voz-icone {
+  color: var(--perigo);
+  opacity: 0.8;
+}
+
+.voz-neutro .voz-texto {
+  color: var(--texto2);
+}
+
+/* ondas enquanto ouve o pedido */
+.voz-ondas {
+  height: 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.voz-ondas i {
+  width: 2.5px;
+  height: 100%;
+  border-radius: 2px;
+  background: var(--destaque);
+  animation: im-barra 0.8s ease-in-out infinite;
+}
+
+.voz-ondas i:nth-child(2) {
+  animation-delay: -0.2s;
+}
+
+.voz-ondas i:nth-child(3) {
+  animation-delay: -0.4s;
+}
+
+.voz-ondas i:nth-child(4) {
+  animation-delay: -0.6s;
+}
+
 /* ---------- painel ---------- */
 .notch-painel {
   position: relative;

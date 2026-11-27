@@ -1,0 +1,56 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+
+// Estado da voz vindo do servidor do assistente (via processo principal):
+//   estado: iniciando | baixando_modelo | ouvindo | gravando | transcrevendo | mudo | indisponivel | erro
+// e a "fase" do último pedido, para a pílula: ativado -> transcrevendo -> texto/erro/nada.
+const TEMPO_FASE = { texto: 7000, erro: 7000, nada: 3500 };
+const ponte = () => window.nexo?.assistente;
+
+let bipe = null;
+function tocarBipe() {
+  try {
+    bipe ??= new Audio('./beep.wav');
+    bipe.currentTime = 0;
+    bipe.volume = 0.6;
+    bipe.play().catch(() => {});
+  } catch {
+    /* sem áudio: segue sem o bipe */
+  }
+}
+
+export function useVoz() {
+  const [servidor, setServidor] = useState(null); // resumo do servidor
+  const [fase, setFase] = useState(null); // { tipo, texto?, mensagem? }
+  const timer = useRef(null);
+
+  const mostrar = useCallback((tipo, dados = {}) => {
+    clearTimeout(timer.current);
+    setFase({ tipo, ...dados });
+    if (TEMPO_FASE[tipo]) timer.current = setTimeout(() => setFase(null), TEMPO_FASE[tipo]);
+  }, []);
+
+  useEffect(() => {
+    const p = ponte();
+    if (!p?.aoEvento) return undefined;
+    p.voz?.().then((r) => r?.ok && setServidor(r.dados));
+    const desfazer = p.aoEvento(({ tipo, dados }) => {
+      if (tipo === 'estado') return setServidor(dados);
+      if (tipo === 'ativado') {
+        tocarBipe();
+        return mostrar('ativado');
+      }
+      if (tipo === 'transcrevendo') return mostrar('transcrevendo');
+      if (tipo === 'texto') return mostrar('texto', { texto: dados.texto });
+      if (tipo === 'erro') return mostrar('erro', { mensagem: dados.mensagem, erroTipo: dados.tipo });
+      if (tipo === 'nada') return mostrar('nada', { mensagem: dados.mensagem });
+    });
+    return () => {
+      desfazer?.();
+      clearTimeout(timer.current);
+    };
+  }, [mostrar]);
+
+  const alternarMudo = useCallback(() => ponte()?.configurar({ mudo: !servidor?.mudo }), [servidor?.mudo]);
+
+  return { servidor, fase, alternarMudo, ativar: () => ponte()?.ativar() };
+}
