@@ -4,7 +4,7 @@
 //
 // Todo programa é aberto com spawn(arquivo, [args]) e shell: false. Os únicos
 // executáveis possíveis são o Chrome, o explorer.exe (para apps da Store), o
-// rundll32 (bloquear) e os .exe que estão no sistema.json.
+// rundll32 (bloquear), o DisplaySwitch (duplicar telas) e os .exe que estão no sistema.json.
 const { spawn, execFile } = require('child_process');
 const fs = require('fs');
 const path = require('path');
@@ -13,6 +13,9 @@ const { validarLista, urlPesquisa, resumo } = require('./sistema-lista');
 const WINDIR = process.env.SystemRoot || 'C:\\Windows';
 const EXPLORER = path.join(WINDIR, 'explorer.exe');
 const RUNDLL32 = path.join(WINDIR, 'System32', 'rundll32.exe');
+const DISPLAYSWITCH = path.join(WINDIR, 'System32', 'DisplaySwitch.exe');
+const ESPERA_DUPLICAR_MS = 4000; // limite para o Windows aplicar o modo duplicado
+const RESERVA_DUPLICAR_MS = 2500; // sem como saber (ex.: teste), espera como o .bat (2 s) + folga
 const REG = path.join(WINDIR, 'System32', 'reg.exe');
 
 function lancar(arquivo, args = []) {
@@ -43,13 +46,16 @@ function lerRegistro(chave) {
 }
 
 class Sistema {
-  constructor({ arquivo, exemplo, abrirExterno, capturarTela, pastaPrints, notificar }) {
+  constructor({ arquivo, exemplo, abrirExterno, capturarTela, pastaPrints, notificar, contarTelas, duplicarAoBloquear, lancador = lancar }) {
     this.arquivo = arquivo;
     this.exemplo = exemplo;
     this.abrirExterno = abrirExterno; // fallback sem Chrome (shell.openExternal, só https)
     this.capturarTela = capturarTela; // () => Promise<Buffer PNG>
     this.pastaPrints = pastaPrints;
     this.notificar = notificar;
+    this.contarTelas = contarTelas; // () => número de telas ativas (screen.getAllDisplays)
+    this.duplicarAoBloquear = duplicarAoBloquear ?? (() => false);
+    this.lancar = lancador; // injetável nos testes (nada é executado de verdade)
     this.cache = null; // { mtime, lista }
     this.chrome = undefined;
   }
@@ -147,8 +153,32 @@ class Sistema {
     return this.lista().apps.some((a) => a.id === id);
   }
 
-  bloquear() {
-    return lancar(RUNDLL32, ['user32.dll,LockWorkStation']);
+  // Mesmo comportamento do BloquearDuplicado.bat do usuário: duplica as telas
+  // (DisplaySwitch /clone), espera o Windows aplicar e bloqueia. Com uma tela só
+  // (um monitor, ou já duplicado), apenas bloqueia.
+  async bloquear() {
+    let duplicou = false;
+    if (this.duplicarAoBloquear() && (this.contarTelas?.() ?? 1) > 1) {
+      const r = await this.lancar(DISPLAYSWITCH, ['/clone']);
+      if (r.ok) {
+        duplicou = true;
+        await this.esperarUmaTela();
+      }
+    }
+    const r = await this.lancar(RUNDLL32, ['user32.dll,LockWorkStation']);
+    return r.ok ? { ok: true, dados: { duplicou } } : r;
+  }
+
+  async esperarUmaTela() {
+    if (!this.contarTelas) return new Promise((ok) => setTimeout(ok, RESERVA_DUPLICAR_MS));
+    const limite = Date.now() + ESPERA_DUPLICAR_MS;
+    while (Date.now() < limite) {
+      await new Promise((ok) => setTimeout(ok, 250));
+      if (this.contarTelas() <= 1) {
+        await new Promise((ok) => setTimeout(ok, 600)); // a imagem ainda assenta depois da troca
+        return;
+      }
+    }
   }
 
   async print() {

@@ -19,6 +19,7 @@ const { loginGoogle } = require('./login-google');
 const { Sistema } = require('./sistema');
 const { ID } = require('./sistema-lista');
 const { Musica } = require('./musica');
+const { Preferencias } = require('./preferencias');
 
 // A janela tem SEMPRE o tamanho do maior painel e fica colada no topo (y da
 // área útil do monitor principal), centralizada. Recolhida, só a barra recebe
@@ -92,7 +93,15 @@ ipcMain.handle('casa:ir', (_e, id, comando) => {
 
 // ------------------------------------------------------------------ Sistema
 // %APPDATA%\Nexo\sistema.json: a lista liberada de sites e programas
+const preferencias = new Preferencias(PASTA_NEXO);
+ipcMain.handle('preferencias:todas', () => ({ ok: true, dados: preferencias.todas() }));
+ipcMain.handle('preferencias:definir', (_e, chave, valor) =>
+  preferencias.definir(String(chave), valor) ? { ok: true, dados: preferencias.todas() } : { ok: false, erro: 'Preferência inválida' },
+);
+
 const sistema = new Sistema({
+  contarTelas: () => screen.getAllDisplays().length,
+  duplicarAoBloquear: () => preferencias.obter('duplicarAoBloquear'),
   arquivo: path.join(PASTA_NEXO, 'sistema.json'),
   exemplo: path.join(__dirname, '..', 'sistema.example.json'),
   abrirExterno: (url) => shell.openExternal(url),

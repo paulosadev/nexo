@@ -6,6 +6,8 @@ const os = require('os');
 const path = require('path');
 const { validarLista, urlPesquisa, caminhoExe } = require('./sistema-lista');
 const { Musica, gerarPkce, normalizar } = require('./musica');
+const { Sistema } = require('./sistema');
+const { Preferencias } = require('./preferencias');
 const crypto = require('crypto');
 
 let falhas = 0;
@@ -244,8 +246,55 @@ async function testarMusica() {
   }
 }
 
+async function testarBloqueio() {
+  console.log('Sistema: bloquear (lançador falso, nada é executado)');
+  const cenario = async ({ telas, duplicar, aplica = true }) => {
+    const chamadas = [];
+    let n = telas;
+    const s = new Sistema({
+      contarTelas: () => n,
+      duplicarAoBloquear: () => duplicar,
+      lancador: async (arq, args) => {
+        chamadas.push(`${path.basename(arq)} ${args.join(' ')}`);
+        if (/DisplaySwitch/i.test(arq) && aplica) setTimeout(() => (n = 1), 300);
+        return { ok: true };
+      },
+    });
+    const t0 = Date.now();
+    const r = await s.bloquear();
+    return { chamadas, r, ms: Date.now() - t0 };
+  };
+  let c = await cenario({ telas: 2, duplicar: true });
+  confere(
+    c.chamadas.join(' | ') === 'DisplaySwitch.exe /clone | rundll32.exe user32.dll,LockWorkStation' && c.r.dados.duplicou,
+    'duas telas: duplica e depois bloqueia',
+    `${c.chamadas.join(' | ')} em ${c.ms} ms`,
+  );
+  confere(c.ms < 2000, 'espera só até o Windows aplicar o modo duplicado', `${c.ms} ms`);
+  c = await cenario({ telas: 1, duplicar: true });
+  confere(c.chamadas.join(' | ') === 'rundll32.exe user32.dll,LockWorkStation', 'uma tela: só bloqueia, sem erro');
+  c = await cenario({ telas: 2, duplicar: false });
+  confere(c.chamadas.length === 1, 'opção desligada: só bloqueia');
+  c = await cenario({ telas: 2, duplicar: true, aplica: false });
+  confere(c.chamadas.length === 2 && c.ms >= 3900 && c.ms < 5000, 'se a troca não vier, bloqueia mesmo assim após o limite', `${c.ms} ms`);
+
+  console.log('Preferências');
+  const pasta = fs.mkdtempSync(path.join(os.tmpdir(), 'nexo-teste-pref-'));
+  try {
+    const p = new Preferencias(pasta);
+    confere(p.obter('duplicarAoBloquear') === true, 'duplicar ao bloquear vem ligado');
+    confere(p.definir('duplicarAoBloquear', false) && new Preferencias(pasta).obter('duplicarAoBloquear') === false, 'desligar fica salvo');
+    confere(!p.definir('duplicarAoBloquear', 'sim') && !p.definir('qualquer', true), 'recusa tipo errado e chave desconhecida');
+    fs.writeFileSync(path.join(pasta, 'preferencias.json'), '{"duplicarAoBloquear": "x", "extra": 1}');
+    confere(new Preferencias(pasta).obter('duplicarAoBloquear') === true && !('extra' in new Preferencias(pasta).todas()), 'arquivo editado com lixo volta ao padrão');
+  } finally {
+    fs.rmSync(pasta, { recursive: true, force: true });
+  }
+}
+
 (async () => {
   testarLista();
+  await testarBloqueio();
   await testarMusica();
   console.log(falhas ? `\n${falhas} falha(s)` : '\nTudo certo.');
   process.exit(falhas ? 1 : 0);

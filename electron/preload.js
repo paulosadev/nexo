@@ -45,6 +45,10 @@ contextBridge.exposeInMainWorld('nexo', {
     volume: () => ipcRenderer.invoke('sistema:volume'),
     mudarVolume: (pedido) => ipcRenderer.invoke('sistema:mudar-volume', pedido),
   },
+  preferencias: {
+    todas: () => ipcRenderer.invoke('preferencias:todas'),
+    definir: (chave, valor) => ipcRenderer.invoke('preferencias:definir', chave, valor),
+  },
   assistente: {
     status: () => ipcRenderer.invoke('assistente:status'),
     reconectar: () => ipcRenderer.invoke('assistente:reconectar'),
