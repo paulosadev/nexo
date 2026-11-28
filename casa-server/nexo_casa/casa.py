@@ -163,6 +163,8 @@ class Casa:
             "liga_desliga": self._tem_liga_desliga(dev),
             "comandos": self._comandos(dev),
         }
+        if tipo == "cloud_ac":
+            info["temp_min"], info["temp_max"] = TEMP_MIN, TEMP_MAX
         info.update(self._estado[dev["id"]])
         return info
 
@@ -288,6 +290,27 @@ class Casa:
             self._atualizar(dev["id"], online=False, erro=str(e))
             raise
         self._atualizar(dev["id"], online=True, erro=None, **extra)
+        return self._publico_por_id(dev["id"])
+
+    def temperatura(self, dev_id, graus):
+        """Temperatura exata no ar (a API IR da Tuya aceita o número direto).
+        Desligado? Liga antes. Fora da faixa do aparelho: recusa sem mandar nada."""
+        dev = self._achar(dev_id)
+        if dev.get("type") != "cloud_ac":
+            raise NaoSuportado("Este aparelho não tem temperatura")
+        if not isinstance(graus, int) or not TEMP_MIN <= graus <= TEMP_MAX:
+            raise NaoSuportado(f"O ar aceita de {TEMP_MIN} a {TEMP_MAX} graus")
+        with self._lock:
+            ligado = self._estado[dev["id"]].get("ligado")
+        try:
+            if not ligado:
+                self._tuya.comando_ar(dev, "power", "1")
+                self._atualizar(dev["id"], ligado=True, online=True, erro=None)
+            self._tuya.comando_ar(dev, "temp", graus)
+        except ErroDispositivo as e:
+            self._atualizar(dev["id"], online=False, erro=str(e))
+            raise
+        self._atualizar(dev["id"], temperatura=graus, ligado=True, online=True, erro=None)
         return self._publico_por_id(dev["id"])
 
     def _publico_por_id(self, dev_id):

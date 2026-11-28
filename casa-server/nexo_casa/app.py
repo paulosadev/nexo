@@ -102,6 +102,11 @@ def alternar(dev_id: str):
     return executar(casa().alternar, dev_id)
 
 
+@app.post("/devices/{dev_id}/temperatura/{graus}", dependencies=[Depends(exigir_token)])
+def temperatura(dev_id: str, graus: int):
+    return executar(casa().temperatura, dev_id, graus)
+
+
 @app.post("/ir/{dev_id}/{comando}", dependencies=[Depends(exigir_token)])
 def comando_ir(dev_id: str, comando: str):
     return executar(casa().comando_ir, dev_id, comando)

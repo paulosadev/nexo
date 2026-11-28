@@ -44,6 +44,8 @@ export function fraseDaAcao({ id, args = {} }, r) {
       return d.nome ? `${d.nome} ligado.` : 'Ligado.';
     case 'casa.desligar':
       return d.nome ? `${d.nome} desligado.` : 'Desligado.';
+    case 'casa.temperatura':
+      return `${d.nome ?? 'Ar'} em ${d.temperatura ?? args.graus}°.`;
     default:
       return 'Feito.';
   }

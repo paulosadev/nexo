@@ -35,6 +35,7 @@ export default function App() {
       nome: d.nome,
       tipo: d.tipo,
       liga_desliga: !!d.liga_desliga,
+      ...(d.tipo === 'cloud_ac' ? { temp_min: d.temp_min, temp_max: d.temp_max } : {}),
       comandos: (d.comandos ?? []).map((c) => ({ id: c.id, rotulo: c.rotulo })),
     })),
   });

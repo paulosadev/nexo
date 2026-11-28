@@ -29,6 +29,7 @@ CATALOGO = [
         {"id": f"casa.{x}", "parametros": {"type": "object", "properties": {"aparelho": {"type": "string", "enum": ["luz1", "tomada1", "ar1", "proj1"]}}, "required": ["aparelho"]}}
         for x in ["ligar", "desligar"]
     ),
+    {"id": "casa.temperatura", "parametros": {"type": "object", "properties": {"aparelho": {"type": "string", "enum": ["ar1"]}, "graus": {"type": "integer", "minimum": 0, "maximum": 50}}, "required": ["aparelho", "graus"]}},
     {"id": "casa.ir", "parametros": {"type": "object", "properties": {"aparelho": {"type": "string", "enum": ["ar1", "proj1"]}, "comando": {"type": "string", "maxLength": 40}}, "required": ["aparelho", "comando"]}},
 ]
 CTX = {
@@ -88,8 +89,30 @@ CASOS = [
     ("Abre o YouTube e baixa o volume para vinte", [("sistema.abrirSite", {"site": "youtube"}), ("sistema.definirVolume", {"nivel": 20})]),
     ("Pausa a música e começa o pomodoro", [("musica.pausar", {}), ("foco.iniciarPomodoro", {})]),
     ("Tira um print", [("sistema.print", {})]),
+    # ar-condicionado em temperatura exata
+    ("Ar-condicionado em 20 graus.", [("casa.temperatura", {"aparelho": "ar1", "graus": 20})]),
+    ("coloca o ar em 20 graus", [("casa.temperatura", {"aparelho": "ar1", "graus": 20})]),
+    ("ar em 20", [("casa.temperatura", {"aparelho": "ar1", "graus": 20})]),
+    ("vinte graus", [("casa.temperatura", {"aparelho": "ar1", "graus": 20})]),
+    ("temperatura 20", [("casa.temperatura", {"aparelho": "ar1", "graus": 20})]),
+    ("coloca o ar no 20", [("casa.temperatura", {"aparelho": "ar1", "graus": 20})]),
+    ("deixa o ar em vinte", [("casa.temperatura", {"aparelho": "ar1", "graus": 20})]),
+    ("deixa o ar em vinte e dois", [("casa.temperatura", {"aparelho": "ar1", "graus": 22})]),
+    ("liga o ar em dezoito graus", [("casa.temperatura", {"aparelho": "ar1", "graus": 18})]),
+    ("põe a temperatura em 23", [("casa.temperatura", {"aparelho": "ar1", "graus": 23})]),
+    ("ar em 12", [("casa.temperatura", {"aparelho": "ar1", "graus": 12})]),  # fora da faixa: a Casa recusa e o Nexo responde
+    # "coloca/bota/põe" continua sendo música quando não fala da Casa
+    ("coloca uma música do Matuê", [("musica.tocar", {"busca": "matue", "tipo": "track"})]),
+    ("bota AC/DC", [("musica.tocar", {"busca": "ac dc", "tipo": "track"})]),
+    ("põe minha playlist de estudo", [("musica.tocar", {"busca": "de estudo", "tipo": "playlist"})]),
+    ("coloca Farofino do Rei", [("musica.tocar", {"busca": "farofino do rei", "tipo": "track"})]),
 ]
-NAO_LOCAL = ["Liga a geladeira e começa o Pomodoro", "Abre o Photoshop e toca lofi", "Me conta uma piada", "Abre o Photoshop", "Qual a capital da Austrália?", "Volume", "Liga a geladeira"]
+NAO_LOCAL = [
+    # dúvida entre música e Casa: o Groq decide
+    "coloca a luz no vermelho", "bota o projetor", "coloca em 20",
+    # relativo ou pergunta: o Groq decide
+    "aumenta o ar dois graus", "vai fazer 30 graus amanhã?", "qual a temperatura do ar?",
+    "Liga a geladeira e começa o Pomodoro", "Abre o Photoshop e toca lofi", "Me conta uma piada", "Abre o Photoshop", "Qual a capital da Austrália?", "Volume", "Liga a geladeira"]
 
 falhas = 0
 

@@ -32,6 +32,7 @@ contextBridge.exposeInMainWorld('nexo', {
     dispositivos: () => ipcRenderer.invoke('casa:dispositivos'),
     acao: (id, acao) => ipcRenderer.invoke('casa:acao', id, acao),
     ir: (id, comando) => ipcRenderer.invoke('casa:ir', id, comando),
+    temperatura: (id, graus) => ipcRenderer.invoke('casa:temperatura', id, graus),
     aoMudarStatus: (callback) => ouvir('casa:status', callback),
   },
   // Sistema: a interface só manda ids da lista liberada; caminhos e URLs ficam no processo principal

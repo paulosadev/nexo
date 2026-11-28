@@ -118,6 +118,47 @@ VERBOS_ACAO = r"\b(liga|ligar|ligue|acende|desliga|desligar|apaga|toca|tocar|col
 VERBO_DESLIGAR = r"(desliga|desligar|desligue|apaga|apagar|apague)"
 
 
+# ar-condicionado em temperatura exata ("ar em 20", "vinte graus", "deixa o ar em vinte")
+PALAVRA_AR = r"\b(ar|ar condicionado|arcondicionado|split)\b"
+VERBO_AJUSTE = r"(coloca|colocar|coloque|bota|botar|bote|poe|por|deixa|deixar|deixe|muda|mudar|mude|ajusta|ajustar|ajuste|define|definir|defina|seta|setar|regula|regular|liga|ligar|ligue)"
+RELATIVO = r"\b(aumenta|aumentar|aumente|sobe|subir|suba|abaixa|abaixar|baixa|baixar|diminui|diminuir|diminua|mais|menos)\b"
+PERGUNTA = r"^(qual|quanto|quantos|quantas|como|vai|esta|ta|sera|que)\b"
+SO_TEMPERATURA = re.compile(
+    rf"({VERBO_AJUSTE}\s+)?(a\s+)?(temperatura\s+)?((em|pra|para|no|na)\s+)?"
+    r"(\d{1,2}|[a-z]+(\s+e\s+[a-z]+)?)(\s+graus?)?"
+)
+
+
+def pedido_temperatura(t: str, aparelhos):
+    """Plano para "ar em N graus", ou None. Relativo ("aumenta 2 graus") e pergunta
+    ("vai fazer 30 graus?") ficam para o Groq."""
+    if re.search(RELATIVO, t) or re.match(PERGUNTA, t):
+        return None
+    graus = numero(t)
+    if graus is None:
+        return None
+    if not re.search(PALAVRA_AR, t):
+        # sem a palavra "ar": só frases que são claramente de ajuste ("vinte graus", "temperatura 20")
+        if not re.search(r"\b(graus?|temperatura)\b", t) or not SO_TEMPERATURA.fullmatch(t):
+            return None
+    ares = [a for a in aparelhos if a.get("tipo") == "cloud_ac"]
+    if not ares:
+        return None
+    if len(ares) > 1:
+        nomes = [a["nome"] for a in ares]
+        return {"acoes": [], "resposta": None, "pergunta": f"Em qual: {', '.join(nomes[:-1])} ou {nomes[-1]}?"}
+    return {"acoes": [acao("casa.temperatura", aparelho=ares[0]["id"], graus=graus)], "resposta": None}
+
+
+def menciona_casa(resto: str, aparelhos) -> bool:
+    """"coloca a luz...", "bota o ar no 20": a frase fala de aparelho ou de temperatura."""
+    if re.search(r"\b(graus?|temperatura)\b", resto) or re.fullmatch(r"(em|no|na|pra|para)\s+\w+", resto):
+        return True
+    if any(re.search(padrao, resto) for padrao, _ in TIPO_POR_PALAVRA):
+        return True
+    return bool(melhor(resto, aparelhos))
+
+
 def aparelho_alvo(resto: str, aparelhos):
     achados = melhor(resto, aparelhos)
     if achados:
@@ -172,12 +213,20 @@ def entender_local(texto: str, ctx: dict):
     if re.search(r"\b(o que (esta|ta) tocando|que musica e essa|qual (e )?essa musica|que musica (esta|ta) tocando)\b", t):
         return {"acoes": [acao("musica.oQueToca")], "resposta": None}
 
+    # ar-condicionado: temperatura exata (antes da música: "coloca o ar no 20")
+    plano = pedido_temperatura(t, aparelhos)
+    if plano:
+        return plano
+
     # música: tocar
     m = re.fullmatch(r"(toca|tocar|toque|coloca|colocar|coloque|bota|botar|poe|quero ouvir)\s+(.+?)(\s+no spotify)?", t)
     if m and not re.search(r"\b(volume|som)\b", m.group(2)):  # "coloca o volume em 30" é volume
         resto = m.group(2)
+        # "coloca/bota/põe" + aparelho ou temperatura: na dúvida entre música e Casa, o Groq decide
+        if m.group(1) not in ("toca", "tocar", "toque", "quero ouvir") and menciona_casa(resto, aparelhos):
+            return None
         tipo = "track"
-        for padrao, tp in ((r"^(a |minha )?playlist\s+", "playlist"), (r"^(o )?album\s+", "album"), (r"^(o |a )?(artista|banda|cantor|cantora)\s+", "artist"), (r"^(a )?(musica|cancao)\s+", "track")):
+        for padrao, tp in ((r"^(a |minha )?playlist\s+", "playlist"), (r"^(o )?album\s+", "album"), (r"^(o |a )?(artista|banda|cantor|cantora)\s+", "artist"), (r"^(uma |a )?(musica|cancao)\s+(do|da|dos|das|de)\s+", "track"), (r"^(a )?(musica|cancao)\s+", "track")):
             if re.match(padrao, resto):
                 tipo, resto = tp, re.sub(padrao, "", resto)
                 break

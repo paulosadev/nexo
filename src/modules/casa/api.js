@@ -12,5 +12,6 @@ export const casaApi = {
   desligar: (id) => ponte()?.acao(id, 'off') ?? Promise.resolve(semPonte),
   alternar: (id) => ponte()?.acao(id, 'toggle') ?? Promise.resolve(semPonte),
   ir: (id, comando) => ponte()?.ir(id, comando) ?? Promise.resolve(semPonte),
+  temperatura: (id, graus) => ponte()?.temperatura(id, graus) ?? Promise.resolve(semPonte),
   aoMudarStatus: (cb) => ponte()?.aoMudarStatus(cb) ?? (() => {}),
 };

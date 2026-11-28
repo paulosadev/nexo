@@ -72,9 +72,14 @@ export function useCasa({ painelAberto }) {
   // Os enums vêm dos aparelhos atuais: registra de novo quando a lista muda.
   const idsAparelhos = dispositivos?.map((d) => d.id).join(',') ?? '';
   const idsIr = dispositivos?.filter((d) => d.comandos?.length).map((d) => d.id).join(',') ?? '';
+  const ares = dispositivos?.filter((d) => d.tipo === 'cloud_ac') ?? [];
+  const idsAr = ares.map((d) => d.id).join(',');
+  const faixaAr = ares.length ? `${ares[0].temp_min ?? 16}-${ares[0].temp_max ?? 30}` : '16-30';
   useEffect(() => {
     const ids = idsAparelhos ? idsAparelhos.split(',') : [];
     const comIr = idsIr ? idsIr.split(',') : [];
+    const comAr = idsAr ? idsAr.split(',') : [];
+    const [tMin, tMax] = faixaAr.split('-').map(Number);
     const alvo = (a) => (typeof a === 'object' && a ? a.aparelho : a);
     const esquema = (enumIds) => ({ type: 'object', properties: { aparelho: { type: 'string', enum: enumIds } }, required: ['aparelho'] });
     const desfazer = [
@@ -93,7 +98,7 @@ export function useCasa({ painelAberto }) {
       registrarAcao('casa.ir', {
         rotulo: 'Comando infravermelho',
         descricao:
-          'Envia um comando infravermelho (ar-condicionado, projetor). Comandos comuns: ligar, desligar, temp_mais, temp_menos, frio, quente, PowerOn, Power, Volume+, Volume-.',
+          'Envia um comando infravermelho (ar-condicionado, projetor). Comandos comuns: ligar, desligar, temp_mais, temp_menos, frio, quente, PowerOn, Power, Volume+, Volume-. Para uma temperatura exata do ar, use casa.temperatura.',
         parametros: {
           type: 'object',
           properties: { aparelho: { type: 'string', enum: comIr }, comando: { type: 'string', maxLength: 40 } },
@@ -101,9 +106,23 @@ export function useCasa({ painelAberto }) {
         },
         executar: (a, cmd) => (typeof a === 'object' && a ? comando(a.aparelho, a.comando) : comando(a, cmd)),
       }),
+      registrarAcao('casa.temperatura', {
+        rotulo: 'Temperatura do ar',
+        descricao: `Coloca o ar-condicionado numa temperatura exata (ex.: "ar em 20 graus"). Se estiver desligado, liga antes. Aceita de ${tMin} a ${tMax} graus.`,
+        parametros: {
+          type: 'object',
+          properties: { aparelho: { type: 'string', enum: comAr }, graus: { type: 'integer', minimum: 0, maximum: 50 } },
+          required: ['aparelho', 'graus'],
+        },
+        executar: (a, g) => {
+          const id = alvo(a);
+          const graus = typeof a === 'object' && a ? a.graus : g;
+          return executar(id, () => casaApi.temperatura(id, graus));
+        },
+      }),
     ];
     return () => desfazer.forEach((f) => f());
-  }, [executar, comando, idsAparelhos, idsIr]);
+  }, [executar, comando, idsAparelhos, idsIr, idsAr, faixaAr]);
 
   useEffect(() => () => Object.values(timersErro.current).forEach(clearTimeout), []);
 

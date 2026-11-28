@@ -178,6 +178,11 @@ ipcMain.handle('casa:acao', (_e, id, acao) => {
   if (!ID_VALIDO.test(String(id)) || !ACOES.has(acao)) return { ok: false, erro: 'Pedido inválido' };
   return casa.requisitar('POST', `/devices/${encodeURIComponent(id)}/${acao}`);
 });
+// temperatura exata do ar (a faixa do aparelho é conferida no servidor da Casa)
+ipcMain.handle('casa:temperatura', (_e, id, graus) => {
+  if (!ID_VALIDO.test(String(id)) || !Number.isInteger(graus) || graus < 0 || graus > 50) return { ok: false, erro: 'Pedido inválido' };
+  return casa.requisitar('POST', `/devices/${encodeURIComponent(id)}/temperatura/${graus}`);
+});
 ipcMain.handle('casa:ir', (_e, id, comando) => {
   if (!ID_VALIDO.test(String(id)) || !COMANDO_VALIDO.test(String(comando))) return { ok: false, erro: 'Pedido inválido' };
   return casa.requisitar('POST', `/ir/${encodeURIComponent(id)}/${encodeURIComponent(comando)}`);

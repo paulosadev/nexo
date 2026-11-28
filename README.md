@@ -79,7 +79,7 @@ A lista liberada fica em `%APPDATA%\Nexo\sistema.json` e é editada pelas **Conf
 
 ## Assistente de voz
 
-Diga **"Oi, Nexo"** e faça o pedido: "que horas são?", "toca Djavan", "liga a luz", "abaixa o volume para vinte", "abre o YouTube", "qual a temperatura hoje em Recife?", "liga o ar e começa o Pomodoro".
+Diga **"Oi, Nexo"** e faça o pedido: "que horas são?", "toca Djavan", "liga a luz", "abaixa o volume para vinte", "abre o YouTube", "coloca o ar em 20 graus", "qual a temperatura hoje em Recife?", "liga o ar e começa o Pomodoro".
 
 ### Como funciona
 
@@ -366,7 +366,7 @@ Campos dos aparelhos **infravermelhos**:
 | `buttons` | (`ir_remote`) teclas aprendidas no controle, por exemplo `PowerOn`, `Mute`, `Volume+`, `Up`, `Home`, `Back` |
 | `power_separado` | (`ir_remote`) `true` se o controle tem teclas diferentes para ligar e desligar. Com `false`, o painel mostra um único botão "Liga/desliga" e o servidor não tenta adivinhar se o aparelho está ligado. |
 
-O `cloud_ac` usa os comandos de ar-condicionado da Tuya: ligar, desligar, temperatura de 16 a 30 °C, modos frio, quente, automático e ventilar, e vento automático, baixo, médio e alto.
+O `cloud_ac` usa os comandos de ar-condicionado da Tuya: ligar, desligar, temperatura de 16 a 30 °C (a exata vai num comando só; pela voz, "ar em 20", "vinte graus" ou "deixa o ar em vinte", e se o ar estiver desligado ele liga antes), modos frio, quente, automático e ventilar, e vento automático, baixo, médio e alto.
 
 #### De onde tirar os IDs e as chaves
 
