@@ -49,7 +49,7 @@ DEV = os.environ.get("NEXO_DEV") == "1"
 # pedido: espera a fala começar, termina depois de um silêncio
 ESPERA_FALA_S = 4.0
 ESPERA_CONTINUA_S = 5.0  # conversa contínua: tempo para começar a falar depois da resposta
-SILENCIO_FIM_S = 0.8
+SILENCIO_FIM_S = 0.6
 MAX_PEDIDO_S = 12.0
 
 

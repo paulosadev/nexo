@@ -194,6 +194,24 @@ def entender(pedido: PedidoTexto):
     return entendedor.entender(pedido.texto, voz.chave())
 
 
+@app.get("/voz/falar-stream", dependencies=[Depends(exigir_token)])
+async def falar_stream(texto: str):
+    from .falar import em_partes
+
+    texto = texto.strip()[:400]
+    if not texto:
+        raise HTTPException(status_code=422, detail="Texto vazio")
+    partes = em_partes(texto)
+    mime, primeiro = await partes.__anext__()  # o tipo (mp3 ou wav) só se sabe no primeiro pedaço
+
+    async def corpo():
+        yield primeiro
+        async for _, dados in partes:
+            yield dados
+
+    return StreamingResponse(corpo(), media_type=mime)
+
+
 @app.post("/voz/falar", dependencies=[Depends(exigir_token)])
 def falar(pedido: PedidoTexto):
     import base64

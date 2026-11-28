@@ -133,6 +133,16 @@ print("Infravermelho: só comandos do aparelho")
 v = validar_plano({"acoes": [{"id": "casa.ir", "args": {"aparelho": "ar1", "comando": "PowerOn"}}, {"id": "casa.ir", "args": {"aparelho": "ar1", "comando": "ligar"}}]}, CATALOGO, CTX)
 confere([a["args"]["comando"] for a in v["acoes"]] == ["ligar"], f"comando inventado recusado -> {v['acoes']}")
 
+print("Uma frase só")
+from nexo_assistente.entender import uma_frase  # noqa: E402
+for entrada, saida in [
+    ("Imperatriz está com 31°C, sensação de 34°C.Imperatriz está com 31 °C.", "Imperatriz está com 31°C, sensação de 34°C."),
+    ("São 20h40. Hora do jantar!", "São 20h40."),
+    ("Pronto", "Pronto"),
+    ("Volume em 20,5 agora.", "Volume em 20,5 agora."),
+]:
+    confere(uma_frase(entrada) == saida, f"{entrada!r} -> {uma_frase(entrada)!r}")
+
 print("Números por extenso")
 for t, n in [("cinquenta e cinco", 55), ("trinta", 30), ("cem", 100), ("volume dez", 10), ("sem numero", None), ("um pouco", None)]:
     confere(numero(t) == n, f"{t!r} -> {numero(t)}")

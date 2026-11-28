@@ -57,6 +57,33 @@ def _maria(texto: str) -> bytes:
         comtypes.CoUninitialize()
 
 
+async def em_partes(texto: str):
+    """Gera o MP3 da Thalita em pedaços, à medida que o serviço manda (a pílula
+    começa a tocar no primeiro). Sem internet antes do primeiro pedaço: Maria (WAV inteiro)."""
+    texto = texto.strip()[:400]
+    if edge_tts is not None:
+        try:
+            comunicar = edge_tts.Communicate(texto, VOZ_PRINCIPAL, rate="+4%")
+            iterador = comunicar.stream().__aiter__()
+            primeiro = None
+            while primeiro is None:
+                parte = await asyncio.wait_for(iterador.__anext__(), TEMPO_MAX_S)
+                if parte["type"] == "audio":
+                    primeiro = parte["data"]
+        except Exception:  # noqa: BLE001 - nada saiu ainda: cai na Maria
+            primeiro = None
+        if primeiro is not None:
+            yield "audio/mpeg", primeiro
+            try:
+                async for parte in iterador:
+                    if parte["type"] == "audio":
+                        yield "audio/mpeg", parte["data"]
+            except Exception:  # noqa: BLE001 - caiu no meio: a fala termina aqui (não dá para emendar WAV no MP3)
+                pass
+            return
+    yield "audio/wav", await asyncio.to_thread(_maria, texto)
+
+
 def sintetizar(texto: str) -> tuple[bytes, str, str]:
     """(áudio, mime, nome da voz). Tenta a Thalita; sem internet, a Maria."""
     texto = texto.strip()[:400]

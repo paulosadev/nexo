@@ -1,34 +1,24 @@
 import { useEffect, useRef } from 'react';
 import { aoMudarAcoes, executarAcao, listarAcoes } from './acoes';
-import { fraseDoPlano } from './frases';
+import { INFORMATIVAS, fraseDoPlano } from './frases';
 import { usePreferencias } from './usePreferencias';
 
 // Etapas (c) e (d) na pílula: recebe o PLANO do assistente, executa pelo
 // registro de ações, monta uma frase curta com o resultado e fala.
 const ponte = () => window.nexo?.assistente;
 
-function base64ParaBlob(b64, mime) {
-  const bin = atob(b64);
-  const bytes = new Uint8Array(bin.length);
-  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-  return new Blob([bytes], { type: mime });
-}
-
-// fala a frase; enquanto fala, o assistente não escuta a palavra de ativação
+// fala a frase em streaming (começa a tocar no primeiro pedaço do áudio);
+// enquanto fala, o assistente não escuta a palavra de ativação
 async function falar(texto) {
-  const r = await ponte()?.falar(texto);
-  if (!r?.ok) return;
-  const url = URL.createObjectURL(base64ParaBlob(r.dados.audio, r.dados.mime));
   await ponte()?.falando(true);
   try {
     await new Promise((resolve) => {
-      const audio = new Audio(url);
+      const audio = new Audio(`nexo-voz://falar?texto=${encodeURIComponent(texto)}`);
       audio.onended = resolve;
       audio.onerror = resolve;
       audio.play().catch(resolve);
     });
   } finally {
-    URL.revokeObjectURL(url);
     setTimeout(() => ponte()?.falando(false), 250); // a cauda do som não acorda o Nexo
   }
 }
@@ -108,11 +98,23 @@ export function useConversa(voz, contexto) {
         }
         execucoes.push({ acao, resultado });
       }
-      // a fala é escrita pela IA a partir dos resultados reais; sem Groq, a reserva local
-      const frase = (await falaDaIa(dados.texto, plano, execucoes)) ?? fraseDoPlano(plano, execucoes);
-      mostrar('falando', { texto: frase });
-      await falar(frase);
-      mostrar('falou', { texto: frase });
+      // Ações simples (luz, tocar, volume, abrir...) que deram certo: só a confirmação na
+      // pílula, sem voz (mais rápido). Fala quando há o que dizer: informação, pergunta,
+      // conversa, erro ou o fim da conversa.
+      const deuErro = execucoes.some((x) => x.resultado?.ok === false);
+      const informa = execucoes.some((x) => INFORMATIVAS.has(x.acao.id)) || (plano.consultas?.length ?? 0) > 0;
+      const silencioso = execucoes.length > 0 && !deuErro && !informa && !plano.pergunta && !plano.fim;
+      if (silencioso) {
+        mostrar('falou', { texto: fraseDoPlano(plano, execucoes) });
+      } else {
+        // a resposta do planejamento já basta quando não há resultado novo a contar
+        // (consultou algo, como o clima? então a fala é escrita a partir dos números)
+        const pronta = !execucoes.length && !plano.consultas?.length && plano.resposta && !deuErro ? plano.resposta : null;
+        const frase = pronta ?? (await falaDaIa(dados.texto, plano, execucoes)) ?? fraseDoPlano(plano, execucoes);
+        mostrar('falando', { texto: frase });
+        await falar(frase);
+        mostrar('falou', { texto: frase });
+      }
       // perguntou de volta, ou conversa contínua (como a Siri): continua ouvindo sem
       // "Oi, Nexo"; se ninguém falar, volta a esperar a palavra. "Obrigado" encerra.
       if (plano.pergunta || (continuaRef.current && !plano.fim)) setTimeout(() => ponte()?.ativar(true), 300);

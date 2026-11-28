@@ -10,6 +10,7 @@ const {
   Menu,
   nativeImage,
   net,
+  protocol,
   Notification,
   safeStorage,
   shell,
@@ -54,6 +55,12 @@ const PORTA_DEV = (nome) => (!app.isPackaged && Number(process.env[nome])) || un
 if (!app.isPackaged && process.env.NEXO_USER_DATA) app.setPath('userData', process.env.NEXO_USER_DATA);
 
 if (!app.requestSingleInstanceLock()) app.exit(0);
+
+// nexo-voz://falar?texto=...: a fala da Thalita chega em streaming (toca no primeiro
+// pedaço). O processo principal busca no assistente com o token; a interface não o vê.
+protocol.registerSchemesAsPrivileged([
+  { scheme: 'nexo-voz', privileges: { standard: true, secure: true, stream: true, supportFetchAPI: true, corsEnabled: true } },
+]);
 
 // toast do Windows só aparece se o AppUserModelId bater com o atalho do menu Iniciar
 app.setAppUserModelId(app.isPackaged ? 'com.nexo.desktop' : process.execPath);
@@ -787,6 +794,26 @@ app.on('second-instance', () => {
 });
 
 app.whenReady().then(() => {
+  protocol.handle('nexo-voz', async (req) => {
+    const url = new URL(req.url);
+    const texto = url.searchParams.get('texto') ?? '';
+    if (url.hostname !== 'falar' || !texto.trim() || texto.length > 400 || assistente.status.estado !== 'online') {
+      return new Response('', { status: 400 });
+    }
+    try {
+      const r = await fetch(`http://127.0.0.1:${assistente.porta}/voz/falar-stream?texto=${encodeURIComponent(texto)}`, {
+        headers: { 'X-Nexo-Token': assistente.token },
+      });
+      // repassa o corpo em streaming; só a própria interface do Nexo usa este esquema
+      return new Response(r.body, {
+        status: r.status,
+        headers: { 'Content-Type': r.headers.get('content-type') ?? 'audio/mpeg', 'Access-Control-Allow-Origin': '*' },
+      });
+    } catch {
+      return new Response('', { status: 503 });
+    }
+  });
+
   criarJanela();
   criarTray();
 

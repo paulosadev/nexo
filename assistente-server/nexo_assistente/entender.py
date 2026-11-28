@@ -24,7 +24,8 @@ from .clima import ErroClima, clima
 GROQ_CHAT = "https://api.groq.com/openai/v1/chat/completions"
 GROQ_MODELOS = "https://api.groq.com/openai/v1/models"
 # preferência: modelos do plano gratuito com bom tool calling
-PREFERIDOS = ["openai/gpt-oss-120b", "llama-3.3-70b-versatile", "openai/gpt-oss-20b", "moonshotai/kimi-k2-instruct", "qwen/qwen3-32b"]
+# (medido em 27/11/2026: gpt-oss-120b é o mais rápido e acerta as ferramentas; gpt-oss-20b erra o formato das chamadas)
+PREFERIDOS = ["openai/gpt-oss-120b", "qwen/qwen3.8-27b", "llama-3.3-70b-versatile", "qwen/qwen3-32b"]
 LIMITE_429 = "Atingi meu limite por agora, tenta de novo em instantes."
 
 PERSONALIDADE = (
@@ -299,6 +300,10 @@ class ErroEntender(Exception):
     pass
 
 
+class LimiteGroq(ErroEntender):
+    """429: o modelo bateu na cota do plano grátis (tenta o próximo da lista)."""
+
+
 def _groq(chave, caminho, corpo=None, timeout=20):
     req = urllib.request.Request(
         caminho,
@@ -313,7 +318,7 @@ def _groq(chave, caminho, corpo=None, timeout=20):
         if os.environ.get("NEXO_DEV") == "1":  # só em desenvolvimento: o detalhe do erro no log
             print(f"[groq] {e.code}: {e.read().decode('utf-8', 'replace')[:800]}", file=sys.stderr, flush=True)
         if e.code == 429:
-            raise ErroEntender(LIMITE_429) from e
+            raise LimiteGroq(LIMITE_429) from e
         if e.code == 401:
             raise ErroEntender("A chave do Groq foi recusada.") from e
         raise ErroEntender(f"O Groq respondeu {e.code}.") from e
@@ -322,17 +327,51 @@ def _groq(chave, caminho, corpo=None, timeout=20):
 
 
 _modelo_cache = {"nome": None, "em": 0}
+# a fala é curta: um modelo pequeno e muito rápido basta (cai no modelo principal se não houver)
+RAPIDOS = ["openai/gpt-oss-20b", "llama-3.1-8b-instant", "qwen/qwen3.8-27b"]
+_rapido_cache = {"nome": None, "em": 0}
+
+
+def modelo_rapido(chave):
+    lista = modelos_groq(chave, RAPIDOS)
+    return lista[0] if lista else modelo_groq(chave)
+
+
+def _extra_raciocinio(modelo):
+    # modelos de raciocínio (gpt-oss): pouco raciocínio = resposta bem mais rápida
+    return {"reasoning_effort": "low"} if modelo.startswith("openai/gpt-oss") else {}
+
+
+_disponiveis = {"ids": None, "em": 0}
+_esgotado_ate = {}  # modelo -> quando volta a tentar (depois de um 429)
+
+
+def modelos_groq(chave, preferencia):
+    """Modelos disponíveis na ordem de preferência, pulando os que bateram no limite há pouco."""
+    if not _disponiveis["ids"] or time.time() - _disponiveis["em"] > 6 * 3600:
+        _disponiveis.update(ids={m.get("id") for m in _groq(chave, GROQ_MODELOS).get("data", [])}, em=time.time())
+    lista = [m for m in preferencia if m in _disponiveis["ids"]]
+    livres = [m for m in lista if _esgotado_ate.get(m, 0) < time.time()]
+    return livres or lista
+
+
+def com_cascata(chave, preferencia, fazer):
+    """Chama fazer(modelo) no primeiro modelo livre; no 429, marca e tenta o próximo."""
+    ultimo = None
+    for modelo in modelos_groq(chave, preferencia):
+        try:
+            return fazer(modelo)
+        except LimiteGroq as e:
+            _esgotado_ate[modelo] = time.time() + 60
+            ultimo = e
+    raise ultimo or ErroEntender("Nenhum modelo do Groq disponível.")
 
 
 def modelo_groq(chave):
-    if _modelo_cache["nome"] and time.time() - _modelo_cache["em"] < 6 * 3600:
-        return _modelo_cache["nome"]
-    ids = {m.get("id") for m in _groq(chave, GROQ_MODELOS).get("data", [])}
-    nome = next((m for m in PREFERIDOS if m in ids), None)
-    if not nome:
+    lista = modelos_groq(chave, PREFERIDOS)
+    if not lista:
         raise ErroEntender("Nenhum modelo do Groq com ferramentas disponível.")
-    _modelo_cache.update(nome=nome, em=time.time())
-    return nome
+    return lista[0]
 
 
 def nome_tool(acao_id: str) -> str:
@@ -404,7 +443,8 @@ def entender_groq(chave, texto, catalogo, ctx, historico, memoria):
     por_nome = {nome_tool(a["id"]): a["id"] for a in catalogo}
     acoes, pergunta, aprendeu, resposta, consultas = [], None, [], None, []
     for _ in range(4):
-        r = _groq(chave, GROQ_CHAT, {"model": modelo_groq(chave), "messages": mensagens, "tools": tools_do_catalogo(catalogo), "tool_choice": "auto", "temperature": 0.3, "max_tokens": 500})
+        corpo = {"messages": mensagens, "tools": tools_do_catalogo(catalogo), "tool_choice": "auto", "temperature": 0.3, "max_tokens": 500}
+        r = com_cascata(chave, PREFERIDOS, lambda m: _groq(chave, GROQ_CHAT, {"model": m, **corpo, **_extra_raciocinio(m)}))
         msg = (r.get("choices") or [{}])[0].get("message", {})
         chamadas = msg.get("tool_calls") or []
         if not chamadas:
@@ -445,7 +485,7 @@ def entender_groq(chave, texto, catalogo, ctx, historico, memoria):
         if pergunta:
             break
     if resposta:
-        resposta = re.sub(r"[*_`#]+", "", resposta)[:240]
+        resposta = uma_frase(re.sub(r"[*_`#]+", "", resposta))
     return {"acoes": acoes, "resposta": resposta, "pergunta": pergunta, "aprendeu": aprendeu, "consultas": consultas}
 
 
@@ -453,7 +493,7 @@ TAREFA_FALA = (
     "Agora escreva a FALA do Nexo para o usuário: uma frase curta e natural, como alguém próximo falaria, respondendo ao pedido "
     "com base nos resultados reais abaixo. Responda só o que foi perguntado (ex.: 'que horas são?' -> a hora, sem a data). "
     "Não repita a mesma forma das suas últimas falas (estão no histórico): varie a construção. "
-    "Se souber o nome dele, use de vez em quando, não sempre. Às vezes, quando couber, um toque leve ou útil "
+    "NÃO use o nome dele (no máximo, raramente num cumprimento) e nunca termine a frase com o nome. "
     "(ex.: horário de dormir, hora do almoço), sem passar de uma frase. "
     "Se algo falhou, diga com naturalidade e, se fizer sentido, o que dá para fazer. "
     "Se houver pergunta a fazer, faça a pergunta. Devolva só a frase, sem aspas."
@@ -466,16 +506,24 @@ def responder_groq(chave, texto, execucoes, rascunho, pergunta, aprendeu, ctx, h
         ensure_ascii=False,
     )[:3000]
     mensagens = [_sistema(ctx, memoria.texto(), TAREFA_FALA), *historico, {"role": "user", "content": resumo}]
-    r = _groq(chave, GROQ_CHAT, {"model": modelo_groq(chave), "messages": mensagens, "temperature": 1.0, "max_tokens": 400})
+    corpo = {"messages": mensagens, "temperature": 0.9, "max_tokens": 120}
+    r = com_cascata(chave, RAPIDOS + PREFERIDOS, lambda m: _groq(chave, GROQ_CHAT, {"model": m, **corpo, **_extra_raciocinio(m)}))
     fala = ((r.get("choices") or [{}])[0].get("message", {}).get("content") or "").strip()
     fala = re.sub(r"[*_`#]+", "", fala).strip().strip('"').strip()
-    return fala[:240] or None
+    return uma_frase(fala) or None
 
 
 COMUNS = set(
     "quando disser diga dizer ele ela voce nexo quero queria para pela pelo isso essa esse este esta sempre nunca "
     "fala falar chama chamar mais menos como agora porque entao tambem depois antes favor coisa".split()
 )
+
+
+def uma_frase(texto):
+    """Só a primeira frase (o modelo às vezes repete a resposta colada: "...limpo.Imperatriz está...")."""
+    texto = " ".join((texto or "").split())
+    m = re.match(r"(.+?[.!?])(\s|[A-ZÁÉÍÓÚÂÊÔÃÕÇ]|$)", texto)
+    return (m.group(1) if m else texto)[:240]
 
 
 def palavras(s):

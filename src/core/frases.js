@@ -49,7 +49,7 @@ export function fraseDaAcao({ id, args = {} }, r) {
   }
 }
 
-const INFORMATIVAS = new Set(['sistema.horaData', 'musica.oQueToca']);
+export const INFORMATIVAS = new Set(['sistema.horaData', 'musica.oQueToca']);
 
 // frase final: erro primeiro; ações que informam algo; a frase do Groq; ou as frases das ações
 export function fraseDoPlano(plano, execucoes) {
