@@ -1,25 +1,38 @@
 # Nexo
 
-App desktop pessoal para Windows. Uma pílula fica colada no topo da tela, sempre por cima das outras janelas, e reúne dois módulos:
+App desktop pessoal para Windows. Uma pílula fica colada no topo da tela, sempre por cima das outras janelas, e reúne quatro módulos e um assistente de voz:
 
 - **Foco**: estudos. Mostra o Pomodoro e o resumo do dia usando a mesma conta do FocoAprova.
 - **Casa**: controle dos aparelhos Tuya da casa (luz, tomada, ar-condicionado e projetor).
+- **Música**: o Spotify do PC, com a sua biblioteca, busca e volume do Windows.
+- **Sistema**: atalhos para sites e programas, volume, bloquear a tela e print.
+- **Assistente de voz**: diga "Oi, Nexo" e peça qualquer coisa dos módulos.
 
-Fechada, a pílula mostra só a marca e, se houver um Pomodoro rodando, o timer. Para abrir o painel do módulo, basta clicar nela ou usar o atalho `Ctrl+Shift+Espaço`. O resto da janela é transparente e deixa o clique passar para o que está atrás.
+Fechada, a pílula mostra só a marca e, quando houver, o timer do Pomodoro e a música tocando. Para abrir o painel, basta clicar nela ou usar o atalho `Ctrl+Shift+Espaço`. O resto da janela é transparente e deixa o clique passar para o que está atrás.
 
 <p align="center">
   <img src="docs/pilula-fechada.png" width="420" alt="Pílula fechada no topo da tela, com a marca Nexo e o timer do Pomodoro em 14:47">
+  <br>
+  <img src="docs/pilula-musica-pomodoro.png" width="420" alt="Pílula fechada com o timer do Pomodoro e a capa da música com o equalizador">
 </p>
 
-**Casa aberta**: aparelhos lado a lado, com o botão de energia alinhado no pé de cada card.
+**Casa**: aparelhos lado a lado, com o botão de energia alinhado no pé de cada card.
 
 ![Painel Casa aberto com luz, ventilador, ar-condicionado e controle do projetor](docs/casa-aberta.png)
 
-**Foco aberto**: Pomodoro, o dia de estudos e os ajustes em três colunas.
+**Música**: capa grande com a cor do álbum, controles, volume do Windows em anel e a próxima da fila.
+
+![Painel Música com a capa, a música tocando, o volume em anel e o botão Sua Biblioteca](docs/musica-aberta.png)
+
+**Sistema**: atalhos com o ícone original de cada site e programa e um card de controles.
+
+![Painel Sistema com os atalhos em cards, a pesquisa no topo e o card de Controles](docs/sistema-aberto.png)
+
+**Foco**: Pomodoro, o dia de estudos e os ajustes em três colunas.
 
 ![Painel Foco aberto com o timer, as matérias do dia e os ajustes do Pomodoro](docs/foco-aberto.png)
 
-<sub>As imagens usam dados fictícios e são geradas com `npm run capturas`.</sub>
+<sub>As imagens usam dados fictícios e são geradas com `npm run capturas`. Nos atalhos, os ícones aparecem como iniciais; no app, são os ícones originais.</sub>
 
 ## Módulos
 
@@ -36,7 +49,87 @@ Fechada, a pílula mostra só a marca e, se houver um Pomodoro rodando, o timer.
 - Controla o ar-condicionado e o projetor por **infravermelho**, usando a Tuya Cloud e o IR blaster.
 - Tudo passa por um servidor Python pequeno, que o próprio Nexo inicia e encerra.
 - **É só local**: a configuração e as chaves ficam no computador e não sincronizam com o Supabase.
-- Se o Python ou o servidor falharem, o painel Casa mostra "Casa offline". O Foco continua funcionando normalmente.
+- Nome e ícone de cada aparelho podem ser trocados nas Configurações, sem mexer no `devices.json`.
+- Se o Python ou o servidor falharem, o painel Casa mostra "Casa offline". O resto continua funcionando.
+
+### Música
+
+Controla o Spotify do PC pela Web API (precisa de conta Premium).
+
+- Tocar, pausar, próxima, anterior e voltar a um ponto da música (a barra de progresso é arrastável).
+- Volume do **Windows** em anel, sincronizado nos dois sentidos com o ícone de som da barra de tarefas, e botão de mudo.
+- "A seguir" mostra a próxima da fila.
+- **Sua Biblioteca**: Músicas Curtidas, playlists, álbuns, artistas, podcasts e episódios salvos, com filtros, ordem (recentes ou alfabética) e busca. Abrir um item lista as faixas e permite tocar a partir de qualquer uma.
+- **Busca**: com o campo vazio, mostra as buscas recentes do Nexo (guardadas só no PC) e as tocadas recentemente.
+- Se o app do Spotify não estiver aberto ou não houver dispositivo ativo, o Nexo abre o app e transfere a reprodução para o PC.
+- Na pílula fechada: capa, equalizador e nome da música. Passar o mouse na capa mostra play/pause e próxima.
+
+Limites do Spotify para apps pessoais: só aparecem as faixas das **suas** playlists (as de outras pessoas tocam do começo) e o "top músicas" dos artistas não é liberado (o Nexo usa a busca no lugar).
+
+### Sistema
+
+- Abre sites no **Chrome** e programas (inclusive apps da Microsoft Store) a partir de uma **lista liberada**.
+- Pesquisa no YouTube ou no Google, já abrindo o Chrome na busca.
+- Volume geral do Windows, mudo, bloquear a tela e print.
+- **Bloquear** muda a projeção para "Duplicar" antes de bloquear (dá para desligar nas Configurações). Com um monitor só, apenas bloqueia.
+- **Print** abre a Ferramenta de Captura no modo recorte (como `Win+Shift+S`). Se ela não existir, salva a tela inteira em `Imagens\Nexo`.
+- Cada atalho usa o ícone original: o do `.exe`, o logo do pacote da Store ou o favicon do próprio site. Os ícones ficam em cache em `%APPDATA%\Nexo\icones\`.
+
+A lista liberada fica em `%APPDATA%\Nexo\sistema.json` e é editada pelas **Configurações** (adicionar, remover, reordenar e escolher programa instalado). Na primeira execução ela é criada a partir de [`sistema.example.json`](sistema.example.json).
+
+## Assistente de voz
+
+Diga **"Oi, Nexo"** e faça o pedido: "que horas são?", "toca Djavan", "liga a luz", "abaixa o volume para vinte", "abre o YouTube", "qual a temperatura hoje em Recife?", "liga o ar e começa o Pomodoro".
+
+### Como funciona
+
+1. **Palavra de ativação, no PC.** O microfone escolhido nas Configurações passa pelo [Vosk](https://alphacephei.com/vosk/) (reconhecimento offline, modelo pequeno em português), restrito à frase "oi nexo". Enquanto espera a palavra, **nenhum áudio sai do computador**.
+2. **Gravação até você parar de falar.** Depois de "Oi, Nexo" (com um bipe, que pode ser desligado), o Nexo grava até perceber o silêncio. Se o pedido vier colado na palavra, ele também é aproveitado.
+3. **Transcrição.** Só esse trecho do pedido vai para o [Groq](https://groq.com) (Whisper, em português), em memória. Nenhum áudio é salvo em disco.
+4. **Entender e executar.** Comandos comuns (hora, música, volume, abrir, pesquisar, Pomodoro, aparelhos, bloquear, print) são reconhecidos **no próprio PC**, sem gastar a cota. O resto vai para um modelo do Groq, que escolhe as ações a partir do registro de ações dos módulos. Se o pedido for ambíguo, ele pergunta de volta.
+5. **Responder.** Ações simples só mostram a confirmação na pílula, sem voz. Quando há algo a dizer (hora, clima, o que está tocando, uma pergunta), a frase é escrita pela IA a partir do resultado real e falada pela voz **Dora** ([Kokoro](https://github.com/thewh1teagle/kokoro-onnx), neural e local). Se a Dora não estiver disponível, fala a voz Maria do Windows.
+6. **Conversa contínua.** Depois de responder, o Nexo ouve mais alguns segundos sem precisar de "Oi, Nexo" (até 3 turnos seguidos). "Obrigado" ou "valeu" encerram.
+
+O clima vem do [Open-Meteo](https://open-meteo.com), que é gratuito e não pede cadastro. Só o nome da cidade sai do PC.
+
+### Memória
+
+O Nexo aprende com o que você ensina: "me chama de Ana", "minha cidade é Recife", "quando eu disser modo estudo, liga a luz e começa o Pomodoro". Esses fatos ficam em `%APPDATA%\Nexo\assistente\memoria.json` (só texto) e entram nos pedidos seguintes junto com a conversa recente. Para ver e apagar o que ele aprendeu, use **Configurações > Assistente**.
+
+### Groq gratuito
+
+A transcrição e o entendimento usam o plano gratuito do Groq, que não pede cartão:
+
+1. Crie uma conta em [console.groq.com](https://console.groq.com).
+2. Em **API Keys**, crie uma chave.
+3. Cole a chave em **Configurações > Assistente > Chave do Groq**. Ela é testada na hora e fica só em `%APPDATA%\Nexo\assistente\groq.key`. A interface nunca a lê de volta.
+
+Se o Groq atingir o limite, o Nexo tenta outro modelo. Se todos estiverem no limite, responde que atingiu o limite por agora.
+
+### Privacidade do microfone
+
+- O Nexo usa **sempre o microfone escolhido**, mesmo que o Windows troque o padrão (por exemplo, ao conectar um fone). Se ele for desconectado, a pílula mostra "Microfone indisponível" e a escuta pausa até ele voltar, sem trocar por outro.
+- O **mudo fecha o microfone** de verdade (o indicador do Windows apaga). Ele fica no botão de microfone da pílula, no menu da bandeja e nas Configurações, e o estado é salvo.
+- A pílula mostra claramente quando está ouvindo o pedido ("Ouvindo…") e quando está falando.
+- Nenhum áudio é gravado em disco. Na versão instalada, nem o texto vai para log.
+- Se o microfone, o Groq ou a internet falharem, o erro aparece na pílula e o resto do Nexo continua funcionando.
+
+## Configurações
+
+Abrem pela engrenagem da pílula, pelo menu da bandeja ou com `Ctrl+Shift+,`. É uma janela no estilo do Windows 11, e as mudanças valem na hora, sem reiniciar.
+
+| Seção | O que tem |
+| --- | --- |
+| Geral | Iniciar com o Windows, atalho da pílula (gravável), monitor da pílula, reduzir animações |
+| Aparência | O que mostrar na pílula fechada e a ordem das abas |
+| Foco | Conta, tempos do Pomodoro e notificações |
+| Casa | Status, reconectar, nome e ícone de cada aparelho |
+| Música | Conta do Spotify, Client ID e Redirect URI |
+| Sistema | Editor da lista liberada e "Ao bloquear: duplicar telas" |
+| Assistente | Microfone, sensibilidade, conversa contínua, som ao ativar, mudo, chave do Groq, o que o Nexo aprendeu e um campo para testar digitando |
+| Sobre | Versão, GitHub, pasta de dados e reiniciar servidores |
+
+"Fechar o Nexo" fica no menu da bandeja.
 
 ## Stack
 
@@ -45,34 +138,44 @@ Fechada, a pílula mostra só a marca e, se houver um Pomodoro rodando, o timer.
 | App desktop | Electron 39 |
 | Interface | React 19 + Vite 7 |
 | Conta e dados do Foco | Supabase (`@supabase/supabase-js`) |
+| Música | Spotify Web API com OAuth PKCE |
 | Servidor da Casa | Python 3.10+ com FastAPI, Uvicorn e TinyTuya |
+| Servidor do assistente | Python 3.10+ com FastAPI, Uvicorn, sounddevice, Vosk, Kokoro e pycaw |
+| Transcrição e entendimento | Groq (Whisper e modelos com ferramentas) |
 | Instalador | electron-builder (NSIS) |
 
 ## Estrutura
 
 ```
-electron/            processo principal: janela, bandeja, atalho, IPC
+electron/               processo principal: janelas, bandeja, atalhos, IPC
   main.js
-  preload.js         ponte segura (window.nexo) para a interface
-  casa-servidor.js   inicia, monitora e encerra o servidor Python
-  login-google.js    login Google via servidor local temporário
+  preload.js            ponte segura (window.nexo) para a interface
+  servidor-python.js    inicia, monitora e encerra os servidores Python (Casa e assistente)
+  assistente-eventos.js eventos da voz (SSE) para as janelas
+  musica.js             Spotify: login PKCE, tokens cifrados, biblioteca
+  sistema.js            sites, programas, bloquear e print (só a lista liberada)
+  sistema-lista.js      validação da lista liberada
+  icones.js             ícones originais dos atalhos (com cache)
+  configuracoes.js      janela de Configurações
+  preferencias.js       preferências validadas
+  login-google.js       login Google via servidor local temporário
 src/
-  core/              notch, ícones, registro de ações
-  modules/foco/      módulo Foco
-  modules/casa/      módulo Casa
+  core/                 notch, ícones, registro de ações, voz e conversa
+  modules/foco|casa|musica|sistema/
+  configuracoes/        janela de Configurações
   styles/
-  demo/              cena com dados fictícios usada nas capturas do README
-casa-server/
-  nexo_casa/         servidor FastAPI (config, tuya, casa, app)
-  requirements.txt
-  devices.example.json
+  demo/                 cena com dados fictícios usada nas capturas do README
+casa-server/            servidor da Casa (porta 8765)
+assistente-server/      servidor do assistente (porta 8766): voz, entender, falar, clima, memória, volume
+  testes/               bateria do reconhecedor local e da validação dos planos
+sistema.example.json    exemplo da lista liberada
 scripts/
-  gerar-icones.js    ícones do app e da bandeja
-  capturas.js        gera as imagens de docs/
-docs/                capturas do README
+  gerar-icones.js       ícones do app e da bandeja
+  capturas.js           gera as imagens de docs/
+docs/                   capturas do README
 ```
 
-Cada módulo exporta `{ id, nome, Icone, usarEstado, Indicador, Progresso, Painel }` e é registrado em `src/core/modulos.js`. As ações dos módulos (por exemplo `casa.ligar`) ficam em `src/core/acoes.js`, que é a base para as Rotinas da fase 2.
+Cada módulo exporta `{ id, nome, Icone, usarEstado, Indicador, indicadorAtivo, Progresso, Painel }` e é registrado em `src/core/modulos.js`. As ações dos módulos (por exemplo `casa.ligar` ou `musica.tocar`) ficam em `src/core/acoes.js`, com descrição e parâmetros. É desse registro que saem as ferramentas do assistente de voz.
 
 ## Como rodar em desenvolvimento
 
@@ -84,10 +187,11 @@ Pré-requisitos: Node.js 20+, npm e Python 3.10+ no PATH (`py -3`, `python` ou `
    npm install
    ```
 
-2. Instale as dependências do servidor da Casa:
+2. Instale as dependências dos servidores Python:
 
    ```bash
    py -3 -m pip install -r casa-server/requirements.txt
+   py -3 -m pip install -r assistente-server/requirements.txt
    ```
 
 3. Copie `.env.example` para `.env` e preencha com a URL e a anon key do Supabase. São os mesmos valores do FocoAprova:
@@ -97,7 +201,7 @@ Pré-requisitos: Node.js 20+, npm e Python 3.10+ no PATH (`py -3`, `python` ou `
    VITE_SUPABASE_ANON_KEY=
    ```
 
-4. Configure a Casa (veja [Configuração da Casa](#configuração-da-casa)).
+4. Configure a Casa (veja [Configuração da Casa](#configuração-da-casa)), o Spotify (veja [Configuração da Música](#configuração-da-música)) e a chave do Groq (veja [Groq gratuito](#groq-gratuito)).
 
 5. Rode:
 
@@ -105,7 +209,7 @@ Pré-requisitos: Node.js 20+, npm e Python 3.10+ no PATH (`py -3`, `python` ou `
    npm run dev
    ```
 
-   O Vite sobe na porta 5174 e o Electron abre em seguida.
+   O Vite sobe na porta 5174 e o Electron abre em seguida. Na primeira execução, o assistente baixa o modelo do Vosk (~50 MB) e a voz Dora (~115 MB) para `%APPDATA%\Nexo\assistente\modelos\`.
 
 Outros scripts:
 
@@ -114,6 +218,9 @@ Outros scripts:
 | `npm run build` | Gera a interface em `dist/` |
 | `npm start` | Gera a interface e abre o Electron sem o Vite |
 | `npm run test:casa` | Testa o ciclo de vida do servidor da Casa (porta 18765) |
+| `npm run test:assistente` | Testa o ciclo de vida do servidor do assistente (porta 18766) |
+| `npm run test:modulos` | Testa a lista liberada, o bloqueio, as preferências e o cliente do Spotify (com uma API falsa) |
+| `py -3 assistente-server/testes/teste_entender.py` | Testa o reconhecedor local e a validação dos planos |
 | `npm run capturas` | Gera as imagens do README em `docs/` a partir da cena de demonstração |
 | `npm run dist` | Gera o instalador do Windows |
 
@@ -127,9 +234,18 @@ npm run dist
 
 O instalador sai em `release/Nexo Setup <versão>.exe`. Ele instala só para o usuário atual, em `%LOCALAPPDATA%\Programs\Nexo`, e cria atalhos no Menu Iniciar e na Área de Trabalho.
 
-O pacote leva apenas o código do servidor da Casa (`nexo_casa/*.py`, `requirements.txt` e `devices.example.json`). Nenhum `devices.json` nem token entra no instalador. O Python e as dependências da Casa continuam vindo do sistema.
+O pacote leva apenas o código dos servidores (`*.py`, `requirements.txt` e os exemplos). Nenhum `devices.json`, token, chave, login do Spotify ou memória entra no instalador. O Python e as dependências continuam vindo do sistema.
 
-A opção **Iniciar com o Windows** fica no menu da bandeja e só aparece habilitada na versão instalada.
+A opção **Iniciar com o Windows** fica nas Configurações e no menu da bandeja e só funciona na versão instalada.
+
+## Configuração da Música
+
+1. Em [developer.spotify.com/dashboard](https://developer.spotify.com/dashboard), crie um app e marque **Web API**.
+2. Em **Redirect URIs**, cadastre exatamente `http://127.0.0.1:8767/callback`.
+3. Copie o **Client ID** (o Client Secret não é usado) e cole no painel Música ou em Configurações > Música.
+4. Clique em **Conectar** e autorize no navegador.
+
+O login fica em `%APPDATA%\Nexo\musica\tokens.bin`, cifrado com a proteção de dados do Windows (DPAPI): só este usuário, neste PC, consegue ler. O token é renovado sozinho.
 
 ## Configuração da Casa
 
@@ -258,13 +374,30 @@ py -3 -m tinytuya wizard
 
 Ele lista os aparelhos da conta com `id`, `key` e IP. Copie só os campos necessários para o `devices.json` em `%APPDATA%\Nexo\casa\`. Não coloque essas informações em nenhum arquivo do repositório.
 
+## Dados locais
+
+Tudo o que é pessoal fica fora do repositório, em `%APPDATA%\Nexo\`:
+
+```
+%APPDATA%\Nexo\
+  casa\              devices.json, token e cache de IPs
+  assistente\        token, chave do Groq, microfone escolhido, memória, modelos de voz
+  musica\            Client ID, login (cifrado), cache da biblioteca e buscas recentes
+  icones\            cache dos ícones dos atalhos
+  sistema.json       lista liberada de sites e programas
+  preferencias.json  preferências das Configurações
+```
+
 ## Segurança
 
-- Chaves da Tuya e o token só existem em `%APPDATA%\Nexo\casa\`, fora do repositório, e nunca vão para o Supabase.
-- O servidor da Casa aceita conexões apenas de `127.0.0.1` e exige o token em todas as rotas de controle.
-- A lista de aparelhos enviada para a interface não inclui chaves nem IPs.
-- A interface roda com `contextIsolation` e `sandbox`. Ela só acessa o sistema pelas funções expostas em `preload.js`, e o processo principal valida os IDs e comandos antes de repassar à Casa.
+- Chaves, tokens, logins e a memória do assistente só existem em `%APPDATA%\Nexo\`, fora do repositório, e nunca vão para o Supabase.
+- Os servidores locais aceitam conexões apenas de `127.0.0.1` e exigem um token em todas as rotas de controle. Só o processo principal conhece os tokens.
+- A interface roda com `contextIsolation` e `sandbox`. Ela só acessa o sistema pelas funções expostas em `preload.js`, e o processo principal valida cada pedido.
+- O Sistema só abre o que está na lista liberada, sem shell: a interface, o reconhecedor de voz e a IA só escolhem um **id** da lista; o caminho ou a URL real vem do `sistema.json`. Texto falado só entra como termo de pesquisa, codificado num modelo fixo de URL.
+- Os planos de ação da IA são validados contra o esquema de cada ação (tipos, faixas e valores permitidos). No infravermelho, só são aceitos comandos que o aparelho tem.
+- Excluir algo (itens da lista liberada, buscas recentes, o que o assistente aprendeu) sempre pede confirmação.
 
 ## Próximos passos
 
-- **Rotinas (fase 2):** combinar ações dos módulos (por exemplo, "ao começar o foco, ligar a luz da mesa"), usando o registro de `src/core/acoes.js`.
+- **Rotinas:** combinar ações dos módulos (por exemplo, "ao começar o foco, ligar a luz da mesa"), usando o registro de `src/core/acoes.js`. Pela voz, já dá para ensinar atalhos assim ao assistente.
+- **Palavra de ativação treinada:** se o Vosk der alarme falso ou não ouvir bem, treinar um modelo do openWakeWord com amostras de voz, localmente.
