@@ -441,8 +441,11 @@
   right: 0;
   z-index: 5;
   width: 520px;
-  max-height: 262px;
+  /* cabe dentro do painel (o recorte do notch cortava a última linha): altura do
+     painel menos o cabeçalho, o campo de busca e a margem de baixo */
+  max-height: calc(var(--altura-painel, 330px) - 96px);
   display: grid;
+  grid-template-rows: minmax(0, 1fr);
   grid-template-columns: repeat(2, minmax(0, 1fr)); /* colunas iguais: nomes longos não espremem a outra */
   gap: 14px;
   padding: 12px;
