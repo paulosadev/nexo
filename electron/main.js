@@ -141,6 +141,11 @@ ipcMain.handle('assistente:responder', (_e, dados) => {
   return reqVoz('POST', '/voz/responder', corpo);
 });
 ipcMain.handle('assistente:memoria', () => reqVoz('GET', '/voz/memoria'));
+// histórico de "Oi, Nexo" (só horários) e a marcação "não fui eu"
+ipcMain.handle('assistente:ativacoes', () => reqVoz('GET', '/voz/ativacoes'));
+ipcMain.handle('assistente:marcar-ativacao', (_e, id, falso) =>
+  /^[0-9a-f]{8}$/.test(String(id)) ? reqVoz('POST', '/voz/ativacoes/marcar', { id, falso: falso === true }) : { ok: false, erro: 'Pedido inválido' },
+);
 // apagar o que ele aprendeu pede confirmação (padrão do app para exclusões)
 ipcMain.handle('assistente:esquecer', async (e, id) => {
   const tudo = id === '*';

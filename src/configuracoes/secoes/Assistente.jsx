@@ -35,6 +35,14 @@ export default function Assistente() {
     // conversou? recarrega (a IA pode ter aprendido algo)
     return a().aoEvento?.(({ tipo }) => tipo === 'plano' && setTimeout(carregarMemoria, 1500));
   }, [carregarMemoria]);
+  const [ativacoes, setAtivacoes] = useState(null);
+  const carregarAtivacoes = useCallback(() => a().ativacoes().then((r) => r?.ok && setAtivacoes(r.dados.ativacoes)), []);
+  useEffect(() => {
+    carregarAtivacoes();
+    return a().aoEvento?.(({ tipo }) => tipo === 'ativacoes' && carregarAtivacoes());
+  }, [carregarAtivacoes]);
+  const marcar = (id, falso) => a().marcarAtivacao(id, falso).then((r) => r?.ok && setAtivacoes(r.dados.ativacoes));
+
   const esquecer = (id) => a().esquecer(id).then((r) => r?.ok && setAprendido(r.dados.fatos));
 
   const carregarMics = useCallback(() => a().microfones().then((r) => r?.ok && setMics(r.dados.microfones)), []);
@@ -110,6 +118,10 @@ export default function Assistente() {
         </Linha>
       </Grupo>
 
+      <Grupo titulo="Ativações pelo “Oi, Nexo” (últimos 7 dias)">
+        <HistoricoAtivacoes itens={ativacoes} aoMarcar={marcar} />
+      </Grupo>
+
       <Grupo titulo="Testar sem falar">
         <Linha icone={IconeAssistente} titulo="Digitar um pedido" descricao="Segue o mesmo caminho da voz: o Nexo entende, executa e responde falando.">
           <form
@@ -179,6 +191,69 @@ export default function Assistente() {
           </Botao>
         </Linha>
       </Grupo>
+    </>
+  );
+}
+
+// Cada "Oi, Nexo" detectado (só a hora; nada de texto ou áudio), agrupado por dia.
+// "Não fui eu" marca o alarme falso, para medir se a ativação está acordando sozinha.
+const DIA = new Intl.DateTimeFormat('pt-BR', { weekday: 'long', day: '2-digit', month: '2-digit' });
+const HORA = new Intl.DateTimeFormat('pt-BR', { hour: '2-digit', minute: '2-digit' });
+
+function rotuloDia(data) {
+  const hoje = new Date();
+  const ontem = new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate() - 1);
+  const mesmoDia = (x, y) => x.toDateString() === y.toDateString();
+  const nome = DIA.format(data);
+  if (mesmoDia(data, hoje)) return `Hoje · ${nome}`;
+  if (mesmoDia(data, ontem)) return `Ontem · ${nome}`;
+  return nome.charAt(0).toUpperCase() + nome.slice(1);
+}
+
+const plural = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
+
+function HistoricoAtivacoes({ itens, aoMarcar }) {
+  if (!itens) return null;
+  if (itens.length === 0) {
+    return <p className="cfg-dica">Nenhum “Oi, Nexo” detectado nos últimos 7 dias.</p>;
+  }
+  const dias = [];
+  for (const it of itens) {
+    const data = new Date(it.em * 1000);
+    const chave = data.toDateString();
+    if (dias.at(-1)?.chave !== chave) dias.push({ chave, data, itens: [] });
+    dias.at(-1).itens.push({ ...it, data });
+  }
+  const falsosTotal = itens.filter((i) => i.falso).length;
+  return (
+    <>
+      <p className="cfg-dica">
+        {plural(itens.length, 'ativação', 'ativações')} na semana, {plural(falsosTotal, 'marcada', 'marcadas')} como “não fui eu”. Guarda só o
+        horário.
+      </p>
+      {dias.map((d, i) => {
+        const falsos = d.itens.filter((x) => x.falso).length;
+        return (
+          <details key={d.chave} className="cfg-ativ-dia" open={i === 0}>
+            <summary>
+              <strong>{rotuloDia(d.data)}</strong>
+              <span>
+                {plural(d.itens.length, 'ativação', 'ativações')}
+                {falsos > 0 && <em> · {plural(falsos, 'falsa', 'falsas')}</em>}
+              </span>
+            </summary>
+            <ul>
+              {d.itens.map((x) => (
+                <li key={x.id} className={x.falso ? 'falso' : ''}>
+                  <time dateTime={x.data.toISOString()}>{HORA.format(x.data)}</time>
+                  {x.falso && <span className="cfg-ativ-marca">Não fui eu</span>}
+                  <Botao onClick={() => aoMarcar(x.id, !x.falso)}>{x.falso ? 'Desfazer' : 'Não fui eu'}</Botao>
+                </li>
+              ))}
+            </ul>
+          </details>
+        );
+      })}
     </>
   );
 }

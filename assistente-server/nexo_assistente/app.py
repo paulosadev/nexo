@@ -19,6 +19,7 @@ from .config import CABECALHO_TOKEN, obter_token, pasta_dados
 from .entender import Entendedor
 from .falar import preparar as preparar_voz
 from .falar import sintetizar
+from .ativacoes import Ativacoes
 from .memoria import Memoria
 from .voz import Voz
 
@@ -43,7 +44,8 @@ class Eventos:
 eventos = Eventos()
 memoria = Memoria(pasta_dados())
 entendedor = Entendedor(memoria)
-voz = Voz(pasta_dados(), eventos.emitir, entendedor)
+ativacoes = Ativacoes(pasta_dados())
+voz = Voz(pasta_dados(), eventos.emitir, entendedor, ativacoes)
 
 
 @asynccontextmanager
@@ -238,7 +240,7 @@ def pedido_digitado(pedido: PedidoTexto):
     texto = pedido.texto.strip()
     eventos.emitir("texto", {"texto": texto})
     plano = entendedor.entender(texto, voz.chave())
-    eventos.emitir("plano", {"texto": texto, "plano": plano})
+    eventos.emitir("plano", {"texto": texto, "plano": plano, "origem": "botao"})  # digitado: conta como ativação real
     return plano
 
 
@@ -275,3 +277,21 @@ def esquecer(pedido: PedidoEsquecer):
     elif pedido.id:
         memoria.esquecer(id_=pedido.id)
     return {"fatos": memoria.fatos}
+
+
+# ---------------------------------------------------------------- ativações (últimos 7 dias)
+@app.get("/voz/ativacoes", dependencies=[Depends(exigir_token)])
+def ver_ativacoes():
+    return {"ativacoes": ativacoes.listar()}
+
+
+class PedidoMarcar(BaseModel):
+    id: str = Field(pattern=r"^[0-9a-f]{8}$")
+    falso: bool
+
+
+@app.post("/voz/ativacoes/marcar", dependencies=[Depends(exigir_token)])
+def marcar_ativacao(pedido: PedidoMarcar):
+    if not ativacoes.marcar(pedido.id, pedido.falso):
+        raise HTTPException(status_code=404, detail="Ativação não encontrada")
+    return {"ativacoes": ativacoes.listar()}

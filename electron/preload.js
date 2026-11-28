@@ -85,6 +85,8 @@ contextBridge.exposeInMainWorld('nexo', {
     pedido: (texto) => ipcRenderer.invoke('assistente:pedido', texto),
     responder: (dados) => ipcRenderer.invoke('assistente:responder', dados),
     memoria: () => ipcRenderer.invoke('assistente:memoria'),
+    ativacoes: () => ipcRenderer.invoke('assistente:ativacoes'),
+    marcarAtivacao: (id, falso) => ipcRenderer.invoke('assistente:marcar-ativacao', id, falso),
     esquecer: (id) => ipcRenderer.invoke('assistente:esquecer', id),
     aoEvento: (callback) => ouvir('assistente:evento', callback),
   },

@@ -83,18 +83,22 @@ Diga **"Oi, Nexo"** e faça o pedido: "que horas são?", "toca Djavan", "liga a 
 
 ### Como funciona
 
-1. **Palavra de ativação, no PC.** O microfone escolhido nas Configurações passa pelo [Vosk](https://alphacephei.com/vosk/) (reconhecimento offline, modelo pequeno em português), restrito à frase "oi nexo". Enquanto espera a palavra, **nenhum áudio sai do computador**.
+1. **Palavra de ativação, no PC.** O microfone escolhido nas Configurações passa pelo [Vosk](https://alphacephei.com/vosk/) (reconhecimento offline, modelo pequeno em português), restrito à frase "oi nexo". Em silêncio o Vosk nem roda: um detector de voz por volume só repassa os trechos com fala. Para evitar alarme falso com TV ou conversa de fundo, as duas palavras precisam de confiança alta e a frase precisa começar depois de uma pausa. Enquanto espera a palavra, **nenhum áudio sai do computador**.
 2. **Gravação até você parar de falar.** Depois de "Oi, Nexo" (com um bipe, que pode ser desligado), o Nexo grava até perceber o silêncio. Se o pedido vier colado na palavra, ele também é aproveitado.
 3. **Transcrição.** Só esse trecho do pedido vai para o [Groq](https://groq.com) (Whisper, em português), em memória. Nenhum áudio é salvo em disco.
 4. **Entender e executar.** Comandos comuns (hora, música, volume, abrir, pesquisar, Pomodoro, aparelhos, bloquear, print) são reconhecidos **no próprio PC**, sem gastar a cota. O resto vai para um modelo do Groq, que escolhe as ações a partir do registro de ações dos módulos. Se o pedido for ambíguo, ele pergunta de volta.
 5. **Responder.** Ações simples só mostram a confirmação na pílula, sem voz. Quando há algo a dizer (hora, clima, o que está tocando, uma pergunta), a frase é escrita pela IA a partir do resultado real e falada pela voz **Dora** ([Kokoro](https://github.com/thewh1teagle/kokoro-onnx), neural e local). Se a Dora não estiver disponível, fala a voz Maria do Windows.
-6. **Conversa contínua.** Depois de responder, o Nexo ouve mais alguns segundos sem precisar de "Oi, Nexo" (até 3 turnos seguidos). "Obrigado" ou "valeu" encerram.
+6. **Conversa contínua.** Depois de responder, o Nexo ouve mais alguns segundos sem precisar de "Oi, Nexo" (até 3 turnos seguidos). "Obrigado" ou "valeu" encerram. Ela só começa depois de uma ativação real (botão, atalho ou um pedido de verdade), e o que não for pedido ao Nexo encerra a conversa em silêncio.
 
 O clima vem do [Open-Meteo](https://open-meteo.com), que é gratuito e não pede cadastro. Só o nome da cidade sai do PC.
 
 ### Memória
 
 O Nexo aprende com o que você ensina: "me chama de Ana", "minha cidade é Recife", "quando eu disser modo estudo, liga a luz e começa o Pomodoro". Esses fatos ficam em `%APPDATA%\Nexo\assistente\memoria.json` (só texto) e entram nos pedidos seguintes junto com a conversa recente. Para ver e apagar o que ele aprendeu, use **Configurações > Assistente**.
+
+### Histórico de ativações
+
+Em **Configurações > Assistente**, o Nexo lista cada "Oi, Nexo" detectado nos últimos 7 dias, com o total por dia. Se ele acordou sem você chamar, toque em **Não fui eu** naquele horário: assim dá para medir os alarmes falsos. O arquivo `%APPDATA%\Nexo\assistente\ativacoes.json` guarda só o horário e essa marcação, sem texto nem áudio.
 
 ### Groq gratuito
 
@@ -126,7 +130,7 @@ Abrem pela engrenagem da pílula, pelo menu da bandeja ou com `Ctrl+Shift+,`. É
 | Casa | Status, reconectar, nome e ícone de cada aparelho |
 | Música | Conta do Spotify, Client ID e Redirect URI |
 | Sistema | Editor da lista liberada e "Ao bloquear: duplicar telas" |
-| Assistente | Microfone, sensibilidade, conversa contínua, som ao ativar, mudo, chave do Groq, o que o Nexo aprendeu e um campo para testar digitando |
+| Assistente | Microfone, sensibilidade, conversa contínua, som ao ativar, mudo, histórico de ativações dos últimos 7 dias (com "Não fui eu"), chave do Groq, o que o Nexo aprendeu e um campo para testar digitando |
 | Sobre | Versão, GitHub, pasta de dados e reiniciar servidores |
 
 "Fechar o Nexo" fica no menu da bandeja.
