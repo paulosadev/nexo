@@ -150,6 +150,10 @@ class ServidorPython extends EventEmitter {
         [this.perfil.envPorta]: String(this.porta),
         PYTHONUNBUFFERED: '1',
         PYTHONIOENCODING: 'utf-8',
+        // o OpenBLAS (numpy/Vosk) reserva buffers por núcleo: ~870 MB à toa. Aqui o
+        // numpy só mede volume; o Kokoro usa as threads do próprio onnxruntime.
+        OPENBLAS_NUM_THREADS: '1',
+        OMP_NUM_THREADS: '1',
         // dev: o assistente loga o texto reconhecido (nunca áudio); instalado, nada
         ...(this.dev ? { NEXO_DEV: '1' } : {}),
       },

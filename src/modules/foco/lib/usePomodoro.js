@@ -128,9 +128,14 @@ export function usePomodoro(session, aoSalvarSessao) {
 
   useEffect(() => {
     if (!timer.rodando) return;
-    const id = setInterval(() => setAgora(Date.now()), 250);
+    // confere 4x/s, mas só re-renderiza quando o segundo mostrado muda
+    const seg = (t) => Math.ceil((timer.fimEm - t) / 1000);
+    const id = setInterval(() => {
+      const t = Date.now();
+      setAgora((antes) => (seg(antes) === seg(t) ? antes : t));
+    }, 250);
     return () => clearInterval(id);
-  }, [timer.rodando]);
+  }, [timer.rodando, timer.fimEm]);
 
   const finalizarBloco = useCallback(async () => {
     if (finalizandoRef.current) return;

@@ -28,6 +28,7 @@ except ImportError:
     Kokoro = None
 
 _kokoro = None
+_fonemas = None  # backend espeak único (ver _fonemizar)
 _trava = threading.Lock()  # o Kokoro gera uma fala por vez
 _pasta = None
 
@@ -64,6 +65,25 @@ def preparar(pasta: Path):
     global _pasta
     _pasta = pasta / "modelos" / "kokoro"
     threading.Thread(target=_carregar, name="kokoro", daemon=True).start()
+    threading.Thread(target=_limpar_copias_espeak, name="limpeza", daemon=True).start()
+
+
+def _limpar_copias_espeak():
+    """O phonemizer copia a espeak-ng.dll para pastas tmp* em %TEMP% e, no Windows,
+    não consegue apagá-las (a DLL fica presa até o processo sair). Na partida,
+    apaga as que sobraram de execuções anteriores; as em uso falham e ficam."""
+    import shutil
+    import tempfile
+    import time
+
+    limite = time.time() - 60  # recentes podem ser do Kokoro carregando agora
+    for pasta in Path(tempfile.gettempdir()).glob("tmp*"):
+        try:
+            itens = list(pasta.iterdir()) if pasta.is_dir() else []
+            if len(itens) == 1 and itens[0].name == "espeak-ng.dll" and pasta.stat().st_mtime < limite:
+                shutil.rmtree(pasta)
+        except OSError:
+            pass  # em uso por este ou outro processo
 
 
 def _carregar():
@@ -83,10 +103,32 @@ def _carregar():
                     parcial.replace(destino)
             _kokoro = Kokoro(str(_pasta / "kokoro-v1.0.int8.onnx"), str(_pasta / "voices-v1.0.bin"))
             # aquece: a primeira inferência é bem mais lenta; melhor pagar isso agora, em silêncio
-            _kokoro.create("Oi.", voice=VOZ, speed=VELOCIDADE, lang="pt-br")
+            _gerar(_kokoro, "Oi.")
         except Exception:  # noqa: BLE001 - sem modelo: a Maria fala
             _kokoro = None
     return _kokoro
+
+
+def _fonemizar(k, texto: str) -> str:
+    """Texto -> fonemas com UM backend espeak reaproveitado.
+
+    O kokoro_onnx chama phonemizer.phonemize(), que cria um backend novo a cada
+    frase; cada backend copia a espeak-ng.dll para uma pasta em %TEMP% e a carrega
+    de novo, e no Windows nada disso é liberado (memória e disco só cresciam).
+    Chamar sempre dentro de _trava.
+    """
+    global _fonemas
+    if _fonemas is None:
+        from phonemizer.backend import EspeakBackend
+
+        _fonemas = EspeakBackend("pt-br", preserve_punctuation=True, with_stress=True)
+    fonemas = _fonemas.phonemize([texto.strip()])[0]
+    return "".join(c for c in fonemas if c in k.tokenizer.vocab).strip()
+
+
+def _gerar(k, texto: str):
+    amostras, _ = k.create(_fonemizar(k, texto), voice=VOZ, speed=VELOCIDADE, is_phonemes=True)
+    return amostras
 
 
 def _pcm_kokoro(texto: str) -> bytes:
@@ -94,7 +136,7 @@ def _pcm_kokoro(texto: str) -> bytes:
     if k is None:
         raise RuntimeError("Kokoro indisponível")
     with _trava:
-        amostras, _ = k.create(texto, voice=VOZ, speed=VELOCIDADE, lang="pt-br")
+        amostras = _gerar(k, texto)
     return (np.clip(amostras, -1, 1) * 32767).astype(np.int16).tobytes()
 
 

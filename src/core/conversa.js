@@ -8,6 +8,10 @@ import { usePreferencias } from './usePreferencias';
 const ponte = () => window.nexo?.assistente;
 const MAX_TURNOS = 3;
 
+// pedido "de verdade": fez algo, consultou algo, perguntou de volta ou encerrou.
+// Conversa solta (só uma resposta da IA) não prova que alguém falou com o Nexo.
+const acionavel = (p) => (p.acoes?.length ?? 0) > 0 || (p.consultas?.length ?? 0) > 0 || !!p.pergunta || !!p.fim;
+
 // Toca o WAV (PCM 16 bits mono) que chega em pedaços pelo nexo-voz://: cada
 // pedaço é agendado no Web Audio assim que chega, sem esperar o resto (o <audio>
 // do Chromium segurava o início até juntar dados). Resolve quando o som termina.
@@ -135,13 +139,26 @@ export function useConversa(voz, contexto) {
   continuaRef.current = conversaContinua;
   // turnos seguidos sem "Oi, Nexo" (evita ficar conversando com a TV ou uma conversa de fundo)
   const turnos = useRef(0);
+  const perguntou = useRef(false); // o turno anterior terminou com uma pergunta do Nexo
   useEffect(() => {
     const p = ponte();
     if (!p?.aoEvento) return undefined;
     return p.aoEvento(async ({ tipo, dados }) => {
-      if (tipo === 'ativado' && !dados?.continuacao) turnos.current = 0;
+      if (tipo === 'ativado' && !dados?.continuacao) {
+        turnos.current = 0;
+        perguntou.current = false;
+      }
       if (tipo !== 'plano') return;
       const plano = dados.plano ?? { acoes: [] };
+      const origem = dados.origem ?? 'palavra'; // palavra | botao | continuacao
+      // na conversa contínua, só responde o que for pedido ao Nexo (ou a resposta à
+      // pergunta que ele fez); o resto é conversa de fundo: encerra calado
+      if (origem === 'continuacao' && !perguntou.current && !acionavel(plano)) {
+        perguntou.current = false;
+        mostrar(null);
+        return;
+      }
+      perguntou.current = !!plano.pergunta;
       mostrar('pensando', { texto: dados.texto });
       const execucoes = [];
       for (const acao of plano.acoes ?? []) {
@@ -173,7 +190,11 @@ export function useConversa(voz, contexto) {
       // perguntou de volta, ou conversa contínua (como a Siri): continua ouvindo sem
       // "Oi, Nexo"; se ninguém falar, volta a esperar a palavra. "Obrigado" encerra.
       // no máximo MAX_TURNOS seguidos; depois, só com "Oi, Nexo" de novo
-      if ((plano.pergunta || (continuaRef.current && !plano.fim)) && turnos.current < MAX_TURNOS) {
+      // a conversa contínua só começa depois de uma ativação real: botão/atalho, ou
+      // "Oi, Nexo" seguido de um pedido de verdade
+      const ativacaoReal = origem !== 'palavra' || acionavel(plano);
+      const seguir = plano.pergunta || (continuaRef.current && !plano.fim && ativacaoReal);
+      if (seguir && turnos.current < MAX_TURNOS) {
         turnos.current += 1;
         setTimeout(() => ponte()?.ativar(true), 300);
       }

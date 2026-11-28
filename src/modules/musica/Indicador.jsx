@@ -46,7 +46,8 @@ export default function Indicador({ estado, compacto }) {
           <IconeProxima tamanho={10} />
         </span>
       </span>
-      <span className="im-equalizador" aria-hidden="true">
+      {/* key: a animação recomeça a cada faixa e a cada play */}
+      <span key={`${item.uri ?? item.titulo}-${tocando}`} className="im-equalizador" aria-hidden="true">
         <i />
         <i />
         <i />
@@ -66,7 +67,7 @@ function Titulo({ texto }) {
   }, [texto]);
   return (
     <span ref={caixa} className={sobra ? 'im-titulo rolando' : 'im-titulo'} title={texto}>
-      <span style={sobra ? { '--sobra': `-${sobra + 12}px`, '--tempo': `${Math.max(6, sobra / 12)}s` } : undefined}>{texto}</span>
+      <span key={texto} style={sobra ? { '--sobra': `-${sobra + 12}px`, '--tempo': `${Math.max(6, sobra / 12)}s` } : undefined}>{texto}</span>
     </span>
   );
 }
