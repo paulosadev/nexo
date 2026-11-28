@@ -17,6 +17,7 @@ from pydantic import BaseModel, Field
 from . import __version__, volume
 from .config import CABECALHO_TOKEN, obter_token, pasta_dados
 from .entender import Entendedor
+from .falar import preparar as preparar_voz
 from .falar import sintetizar
 from .memoria import Memoria
 from .voz import Voz
@@ -48,6 +49,7 @@ voz = Voz(pasta_dados(), eventos.emitir, entendedor)
 @asynccontextmanager
 async def ciclo_de_vida(_app):
     eventos.loop = asyncio.get_running_loop()
+    preparar_voz(pasta_dados())  # carrega a Dora em segundo plano
     voz.iniciar()
     yield
     voz.parar()

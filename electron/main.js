@@ -663,6 +663,7 @@ function criarJanela() {
       nodeIntegration: false,
       sandbox: true,
       backgroundThrottling: false, // o timer não pode "dormir" sem foco
+      autoplayPolicy: 'no-user-gesture-required', // a voz responde sem clique (o pedido é falado)
     },
   });
 

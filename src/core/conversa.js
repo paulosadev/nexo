@@ -7,17 +7,68 @@ import { usePreferencias } from './usePreferencias';
 // registro de ações, monta uma frase curta com o resultado e fala.
 const ponte = () => window.nexo?.assistente;
 
-// fala a frase em streaming (começa a tocar no primeiro pedaço do áudio);
-// enquanto fala, o assistente não escuta a palavra de ativação
+// Toca o WAV (PCM 16 bits mono) que chega em pedaços pelo nexo-voz://: cada
+// pedaço é agendado no Web Audio assim que chega, sem esperar o resto (o <audio>
+// do Chromium segurava o início até juntar dados). Resolve quando o som termina.
+let contexto = null;
+async function tocarEmStreaming(url) {
+  const resposta = await fetch(url);
+  if (!resposta.ok || !resposta.body) return;
+  contexto ??= new AudioContext();
+  if (contexto.state === 'suspended') await contexto.resume();
+  const leitor = resposta.body.getReader();
+  let cabecalho = null; // primeiros 44 bytes
+  let resto = new Uint8Array(0);
+  let taxa = 24000;
+  let proximo = contexto.currentTime + 0.05;
+  let ultimaFonte = null;
+
+  const agendar = (bytes) => {
+    const n = Math.floor(bytes.length / 2);
+    if (!n) return;
+    const amostras = new Int16Array(bytes.buffer, bytes.byteOffset, n);
+    const buffer = contexto.createBuffer(1, n, taxa);
+    const canal = buffer.getChannelData(0);
+    for (let i = 0; i < n; i++) canal[i] = amostras[i] / 32768;
+    const fonte = contexto.createBufferSource();
+    fonte.buffer = buffer;
+    fonte.connect(contexto.destination);
+    proximo = Math.max(proximo, contexto.currentTime + 0.02);
+    fonte.start(proximo);
+    proximo += buffer.duration;
+    ultimaFonte = fonte;
+  };
+
+  for (;;) {
+    const { done, value } = await leitor.read();
+    if (done) break;
+    let bytes = new Uint8Array(resto.length + value.length);
+    bytes.set(resto);
+    bytes.set(value, resto.length);
+    if (!cabecalho) {
+      if (bytes.length < 44) {
+        resto = bytes;
+        continue;
+      }
+      cabecalho = bytes.slice(0, 44);
+      taxa = new DataView(cabecalho.buffer).getUint32(24, true);
+      bytes = bytes.slice(44);
+    }
+    const par = bytes.length - (bytes.length % 2); // amostra de 16 bits não pode ficar partida
+    agendar(bytes.slice(0, par));
+    resto = bytes.slice(par);
+  }
+  if (ultimaFonte) await new Promise((ok) => (ultimaFonte.onended = ok));
+}
+
+// fala a frase (voz local, em streaming); enquanto fala, o assistente não
+// escuta a palavra de ativação
 async function falar(texto) {
   await ponte()?.falando(true);
   try {
-    await new Promise((resolve) => {
-      const audio = new Audio(`nexo-voz://falar?texto=${encodeURIComponent(texto)}`);
-      audio.onended = resolve;
-      audio.onerror = resolve;
-      audio.play().catch(resolve);
-    });
+    await tocarEmStreaming(`nexo-voz://falar?texto=${encodeURIComponent(texto)}`);
+  } catch {
+    /* sem áudio: a frase continua na pílula */
   } finally {
     setTimeout(() => ponte()?.falando(false), 250); // a cauda do som não acorda o Nexo
   }

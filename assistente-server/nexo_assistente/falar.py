@@ -1,38 +1,110 @@
 """Voz das respostas (etapa d).
 
-Principal: Thalita (pt-BR-ThalitaMultilingualNeural, edge-tts). Só o TEXTO da
-resposta vai para o serviço de leitura em voz alta; nunca áudio do microfone.
-Reserva offline: Maria, a voz do Windows (SAPI), quando a internet falhar.
-O áudio volta em memória para a pílula tocar (nada é salvo em disco).
+Principal: Dora (Kokoro, pt-BR), neural e LOCAL: roda no PC, sem internet e sem
+custo. O texto é gerado trecho a trecho (vírgulas e pontos) e enviado em
+streaming: a pílula começa a tocar o primeiro trecho enquanto os outros ficam
+prontos. Reserva: Maria, a voz do Windows (SAPI), se o Kokoro não estiver
+disponível. Nada é salvo em disco.
 """
 import asyncio
-import io
+import re
 import struct
+import threading
+import urllib.request
+from pathlib import Path
 
-VOZ_PRINCIPAL = "pt-BR-ThalitaMultilingualNeural"
-TEMPO_MAX_S = 8
+VOZ = "pf_dora"
+VELOCIDADE = 1.08
+TAXA_KOKORO = 24000
+ARQUIVOS = {
+    "kokoro-v1.0.int8.onnx": "https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/kokoro-v1.0.int8.onnx",
+    "voices-v1.0.bin": "https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/voices-v1.0.bin",
+}
 
 try:
-    import edge_tts
+    import numpy as np
+    from kokoro_onnx import Kokoro
 except ImportError:
-    edge_tts = None
+    Kokoro = None
+
+_kokoro = None
+_trava = threading.Lock()  # o Kokoro gera uma fala por vez
+_pasta = None
 
 
-async def _edge(texto: str) -> bytes:
-    comunicar = edge_tts.Communicate(texto, VOZ_PRINCIPAL, rate="+4%")
-    partes = []
-    async for parte in comunicar.stream():
-        if parte["type"] == "audio":
-            partes.append(parte["data"])
-    return b"".join(partes)
+# ---------------------------------------------------------------- texto -> fala
+def para_falar(texto: str) -> str:
+    """Escreve números e símbolos do jeito que se fala ("21h05" -> "21 horas e 05")."""
+    t = " ".join(str(texto).split())
+    t = re.sub(r"\b(\d{1,2})h(\d{2})\b", lambda m: f"{int(m.group(1))} horas" + (f" e {int(m.group(2))}" if int(m.group(2)) else ""), t)
+    t = re.sub(r"\b(\d{1,2})h\b", lambda m: f"{int(m.group(1))} horas", t)
+    t = re.sub(r"(\d+)\s*°\s*C\b", r"\1 graus", t)
+    t = re.sub(r"(\d+)\s*°", r"\1 graus", t)
+    t = re.sub(r"(\d+)\s*%", r"\1 por cento", t)
+    t = re.sub(r"(\d+)\s*km/h", r"\1 quilômetros por hora", t)
+    return t.replace(" ", " ").strip()
 
 
-def _wav(pcm: bytes, taxa=22050, bits=16, canais=1) -> bytes:
-    bloco = canais * bits // 8
-    cabecalho = b"RIFF" + struct.pack("<I", 36 + len(pcm)) + b"WAVEfmt " + struct.pack("<IHHIIHH", 16, 1, canais, taxa, taxa * bloco, bloco, bits)
-    return cabecalho + b"data" + struct.pack("<I", len(pcm)) + pcm
+def trechos(texto: str):
+    """Divide em trechos curtos (vírgula, ponto, ponto e vírgula) para tocar o primeiro logo."""
+    partes = [p.strip() for p in re.split(r"(?<=[,.;:!?])\s+", texto) if p.strip()]
+    # junta pedacinhos muito curtos ao seguinte (soa mais natural)
+    juntos = []
+    for p in partes:
+        if juntos and len(juntos[-1]) < 12:
+            juntos[-1] = f"{juntos[-1]} {p}"
+        else:
+            juntos.append(p)
+    return juntos or [texto]
 
 
+# ---------------------------------------------------------------- Kokoro
+def preparar(pasta: Path):
+    """Baixa (uma vez) e carrega o modelo em segundo plano, para a 1ª fala já ser rápida."""
+    global _pasta
+    _pasta = pasta / "modelos" / "kokoro"
+    threading.Thread(target=_carregar, name="kokoro", daemon=True).start()
+
+
+def _carregar():
+    global _kokoro
+    if Kokoro is None or _pasta is None:
+        return None
+    with _trava:
+        if _kokoro is not None:
+            return _kokoro
+        try:
+            _pasta.mkdir(parents=True, exist_ok=True)
+            for nome, url in ARQUIVOS.items():
+                destino = _pasta / nome
+                if not destino.exists():
+                    parcial = destino.with_suffix(destino.suffix + ".parcial")
+                    urllib.request.urlretrieve(url, parcial)
+                    parcial.replace(destino)
+            _kokoro = Kokoro(str(_pasta / "kokoro-v1.0.int8.onnx"), str(_pasta / "voices-v1.0.bin"))
+            # aquece: a primeira inferência é bem mais lenta; melhor pagar isso agora, em silêncio
+            _kokoro.create("Oi.", voice=VOZ, speed=VELOCIDADE, lang="pt-br")
+        except Exception:  # noqa: BLE001 - sem modelo: a Maria fala
+            _kokoro = None
+    return _kokoro
+
+
+def _pcm_kokoro(texto: str) -> bytes:
+    k = _kokoro or _carregar()
+    if k is None:
+        raise RuntimeError("Kokoro indisponível")
+    with _trava:
+        amostras, _ = k.create(texto, voice=VOZ, speed=VELOCIDADE, lang="pt-br")
+    return (np.clip(amostras, -1, 1) * 32767).astype(np.int16).tobytes()
+
+
+def cabecalho_wav(taxa: int, tamanho: int | None = None) -> bytes:
+    """Cabeçalho WAV; sem tamanho (streaming), usa o máximo e o navegador toca até o fim."""
+    dados = 0x7FFFFFF0 if tamanho is None else tamanho
+    return b"RIFF" + struct.pack("<I", 36 + dados) + b"WAVEfmt " + struct.pack("<IHHIIHH", 16, 1, 1, taxa, taxa * 2, 2, 16) + b"data" + struct.pack("<I", dados)
+
+
+# ---------------------------------------------------------------- Maria (reserva)
 def _maria(texto: str) -> bytes:
     """SAPI do Windows (offline). Roda numa thread própria por causa do COM."""
     import comtypes
@@ -52,46 +124,35 @@ def _maria(texto: str) -> bytes:
         fluxo.Format = formato
         voz.AudioOutputStream = fluxo
         voz.Speak(texto, 0)
-        return _wav(bytes(fluxo.GetData()))
+        pcm = bytes(fluxo.GetData())
+        return cabecalho_wav(22050, len(pcm)) + pcm
     finally:
         comtypes.CoUninitialize()
 
 
+# ---------------------------------------------------------------- saída
 async def em_partes(texto: str):
-    """Gera o MP3 da Thalita em pedaços, à medida que o serviço manda (a pílula
-    começa a tocar no primeiro). Sem internet antes do primeiro pedaço: Maria (WAV inteiro)."""
-    texto = texto.strip()[:400]
-    if edge_tts is not None:
+    """WAV em streaming: cabeçalho e o primeiro trecho logo, os outros em seguida."""
+    texto = para_falar(texto)[:400]
+    partes = trechos(texto)
+    try:
+        primeiro = await asyncio.to_thread(_pcm_kokoro, partes[0])
+    except Exception:  # noqa: BLE001
+        yield "audio/wav", await asyncio.to_thread(_maria, texto)
+        return
+    yield "audio/wav", cabecalho_wav(TAXA_KOKORO) + primeiro
+    for p in partes[1:]:
         try:
-            comunicar = edge_tts.Communicate(texto, VOZ_PRINCIPAL, rate="+4%")
-            iterador = comunicar.stream().__aiter__()
-            primeiro = None
-            while primeiro is None:
-                parte = await asyncio.wait_for(iterador.__anext__(), TEMPO_MAX_S)
-                if parte["type"] == "audio":
-                    primeiro = parte["data"]
-        except Exception:  # noqa: BLE001 - nada saiu ainda: cai na Maria
-            primeiro = None
-        if primeiro is not None:
-            yield "audio/mpeg", primeiro
-            try:
-                async for parte in iterador:
-                    if parte["type"] == "audio":
-                        yield "audio/mpeg", parte["data"]
-            except Exception:  # noqa: BLE001 - caiu no meio: a fala termina aqui (não dá para emendar WAV no MP3)
-                pass
+            yield "audio/wav", await asyncio.to_thread(_pcm_kokoro, p)
+        except Exception:  # noqa: BLE001 - falhou no meio: termina aqui
             return
-    yield "audio/wav", await asyncio.to_thread(_maria, texto)
 
 
 def sintetizar(texto: str) -> tuple[bytes, str, str]:
-    """(áudio, mime, nome da voz). Tenta a Thalita; sem internet, a Maria."""
-    texto = texto.strip()[:400]
-    if edge_tts is not None:
-        try:
-            audio = asyncio.run(asyncio.wait_for(_edge(texto), TEMPO_MAX_S))
-            if audio:
-                return audio, "audio/mpeg", "Thalita"
-        except Exception:  # noqa: BLE001 - sem internet, serviço fora: cai na Maria
-            pass
-    return _maria(texto), "audio/wav", "Maria (offline)"
+    """(áudio, mime, voz) de uma vez (rota /voz/falar)."""
+    texto = para_falar(texto)[:400]
+    try:
+        pcm = b"".join(_pcm_kokoro(p) for p in trechos(texto))
+        return cabecalho_wav(TAXA_KOKORO, len(pcm)) + pcm, "audio/wav", "Dora"
+    except Exception:  # noqa: BLE001
+        return _maria(texto), "audio/wav", "Maria (offline)"

@@ -6,5 +6,5 @@ comtypes>=1.4
 sounddevice>=0.5
 numpy>=2.0
 vosk>=0.3.45
-# voz das respostas (etapa d): Thalita (edge-tts); a reserva offline usa o SAPI via comtypes
-edge-tts>=7.0
+# voz das respostas (etapa d): Dora (Kokoro, local); a reserva usa o SAPI do Windows via comtypes
+kokoro-onnx>=0.4
