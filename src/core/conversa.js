@@ -6,6 +6,7 @@ import { usePreferencias } from './usePreferencias';
 // Etapas (c) e (d) na pílula: recebe o PLANO do assistente, executa pelo
 // registro de ações, monta uma frase curta com o resultado e fala.
 const ponte = () => window.nexo?.assistente;
+const MAX_TURNOS = 3;
 
 // Toca o WAV (PCM 16 bits mono) que chega em pedaços pelo nexo-voz://: cada
 // pedaço é agendado no Web Audio assim que chega, sem esperar o resto (o <audio>
@@ -132,10 +133,13 @@ export function useConversa(voz, contexto) {
   const { conversaContinua } = usePreferencias();
   const continuaRef = useRef(conversaContinua);
   continuaRef.current = conversaContinua;
+  // turnos seguidos sem "Oi, Nexo" (evita ficar conversando com a TV ou uma conversa de fundo)
+  const turnos = useRef(0);
   useEffect(() => {
     const p = ponte();
     if (!p?.aoEvento) return undefined;
     return p.aoEvento(async ({ tipo, dados }) => {
+      if (tipo === 'ativado' && !dados?.continuacao) turnos.current = 0;
       if (tipo !== 'plano') return;
       const plano = dados.plano ?? { acoes: [] };
       mostrar('pensando', { texto: dados.texto });
@@ -168,7 +172,11 @@ export function useConversa(voz, contexto) {
       }
       // perguntou de volta, ou conversa contínua (como a Siri): continua ouvindo sem
       // "Oi, Nexo"; se ninguém falar, volta a esperar a palavra. "Obrigado" encerra.
-      if (plano.pergunta || (continuaRef.current && !plano.fim)) setTimeout(() => ponte()?.ativar(true), 300);
+      // no máximo MAX_TURNOS seguidos; depois, só com "Oi, Nexo" de novo
+      if ((plano.pergunta || (continuaRef.current && !plano.fim)) && turnos.current < MAX_TURNOS) {
+        turnos.current += 1;
+        setTimeout(() => ponte()?.ativar(true), 300);
+      }
     });
   }, [mostrar]);
 }
