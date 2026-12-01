@@ -4,7 +4,7 @@
 const fs = require('fs');
 const path = require('path');
 
-const MODULOS = ['foco', 'casa', 'musica', 'sistema'];
+const MODULOS = ['inicio', 'foco', 'casa', 'musica', 'sistema'];
 const ICONES_CASA = ['lampada', 'tomada', 'ventilador', 'ar', 'projetor', 'tv', 'energia'];
 const ID = /^[A-Za-z0-9_-]{1,64}$/;
 // acelerador do Electron com pelo menos um modificador: "CommandOrControl+Shift+Space"
@@ -40,6 +40,11 @@ const CHAVES = {
   atalho: { padrao: 'CommandOrControl+Shift+Space', valido: atalhoValido },
   monitor: { padrao: 'principal', valido: (v) => typeof v === 'string' && /^(principal|\d{1,20})$/.test(v) },
   reduzirAnimacoes: { padrao: false, valido: (v) => typeof v === 'boolean' },
+  ondasReais: { padrao: true, valido: (v) => typeof v === 'boolean' },
+  // letra sincronizada da música no centro da ilha (LRCLIB)
+  letraNaIlha: { padrao: true, valido: (v) => typeof v === 'boolean' },
+  // cidade do clima na aba Início (texto livre, só o nome vai para o Open-Meteo)
+  cidade: { padrao: '', valido: (v) => typeof v === 'string' && v.length <= 80 && !/[<>]/.test(v) },
   // Aparência
   pilulaMostra: { padrao: 'ambos', valido: (v) => ['ambos', 'timer', 'musica', 'nada'].includes(v) },
   ordemAbas: {
@@ -66,6 +71,8 @@ class Preferencias {
     this.valores = Object.fromEntries(Object.entries(CHAVES).map(([k, c]) => [k, copia(c.padrao)]));
     try {
       const salvo = JSON.parse(fs.readFileSync(this.arquivo, 'utf8'));
+      // aba Início nova: a ordem salva antes dela continua valendo, com o Início na frente
+      if (Array.isArray(salvo?.ordemAbas) && !salvo.ordemAbas.includes('inicio')) salvo.ordemAbas = ['inicio', ...salvo.ordemAbas];
       for (const [k, c] of Object.entries(CHAVES)) {
         if (salvo && c.valido(salvo[k])) this.valores[k] = salvo[k];
       }

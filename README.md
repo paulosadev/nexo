@@ -1,20 +1,40 @@
 # Nexo
 
-App desktop pessoal para Windows. Uma pílula fica colada no topo da tela, sempre por cima das outras janelas, e reúne quatro módulos e um assistente de voz:
+App desktop pessoal para Windows. Uma ilha, no estilo da Dynamic Island, fica colada no topo da tela, sempre por cima das outras janelas, e reúne cinco abas e um assistente de voz:
 
+- **Início**: o resumo do dia. Hora, clima, as tarefas de hoje do Todoist, a música e os aparelhos da Casa.
 - **Foco**: estudos. Mostra o Pomodoro e o resumo do dia usando a mesma conta do FocoAprova.
 - **Casa**: controle dos aparelhos Tuya da casa (luz, tomada, ar-condicionado e projetor).
 - **Música**: o Spotify do PC, com a sua biblioteca, busca e volume do Windows.
 - **Sistema**: atalhos para sites e programas, volume, bloquear a tela e print.
 - **Assistente de voz**: diga "Oi, Nexo" e peça qualquer coisa dos módulos.
 
-Fechada, a pílula mostra só a marca e, quando houver, o timer do Pomodoro e a música tocando. Para abrir o painel, basta clicar nela ou usar o atalho `Ctrl+Shift+Espaço`. O resto da janela é transparente e deixa o clique passar para o que está atrás.
+Para abrir o painel, basta clicar na ilha ou usar o atalho `Ctrl+Shift+Espaço`. O resto da janela é transparente e deixa o clique passar para o que está atrás.
 
 <p align="center">
-  <img src="docs/pilula-fechada.png" width="420" alt="Pílula fechada no topo da tela, com a marca Nexo e o timer do Pomodoro em 14:47">
+  <img src="docs/pilula-fechada.png" width="420" alt="Ilha fechada no topo da tela com o logo, a hora e o microfone">
   <br>
-  <img src="docs/pilula-musica-pomodoro.png" width="420" alt="Pílula fechada com o timer do Pomodoro e a capa da música com o equalizador">
+  <img src="docs/pilula-musica.png" width="420" alt="Ilha com as ondas da música, a hora e a capa do álbum">
+  <br>
+  <img src="docs/pilula-musica-pomodoro.png" width="420" alt="Ilha com a música e, numa bolha ao lado, o anel do Pomodoro">
+  <br>
+  <img src="docs/pilula-espiar.png" width="420" alt="Ilha crescida ao passar o mouse, com o mini player da música">
 </p>
+
+### A ilha fechada
+
+- **Três zonas:** à esquerda, as ondas da música, o anel do Pomodoro ou o logo; no centro, a hora, o timer, a letra da música ou a voz; à direita, a capa do álbum ou o estado do microfone.
+- **Split:** com música e Pomodoro ao mesmo tempo, o Pomodoro vai para uma bolha ao lado da ilha, com o anel de progresso. Clicar na bolha abre o Foco.
+- **Espiar:** com o mouse parado sobre a ilha, ela cresce e mostra controles rápidos: o mini player da música, pausar e reiniciar o Pomodoro, ou a data e a próxima tarefa do Todoist.
+- **Avisos rápidos:** volume com barrinha quando você usa as teclas (o Windows avisa o Nexo, sem ficar consultando), "Luz da mesa ligada", "Ar-condicionado em 20°", "Adicionada: …".
+- **Ondas reais:** as barras acompanham o som do PC (só o nível de cada faixa de frequência, nada é gravado). Dá para trocar por um equalizador animado, que gasta menos.
+- **Letra da música:** a linha atual, sincronizada, aparece no centro (letras do [LRCLIB](https://lrclib.net), gratuito e sem cadastro).
+- **Cor da capa:** as ondas e o brilho embaixo da ilha pegam a cor do álbum.
+- **Movimento:** abrir, fechar e mudar de tamanho usam molas calibradas a partir da Dynamic Island do iPhone, do projeto [islandcn](https://github.com/opencoredev/islandcn) (MIT).
+
+**Início**: hora, clima, a visão Hoje do Todoist, o mini player e os aparelhos da Casa.
+
+![Aba Início com a hora, o clima, as tarefas de hoje do Todoist, o mini player e os aparelhos da Casa](docs/inicio-aberto.png)
 
 **Casa**: aparelhos lado a lado, com o botão de energia alinhado no pé de cada card.
 
@@ -36,10 +56,21 @@ Fechada, a pílula mostra só a marca e, quando houver, o timer do Pomodoro e a 
 
 ## Módulos
 
+### Início
+
+- Saudação, hora, data e o **clima** da cidade escolhida nas Configurações ([Open-Meteo](https://open-meteo.com), gratuito e sem cadastro).
+- **Todoist**, na mesma visão Hoje do app: atrasadas em cima e as de hoje embaixo, com descrição, horário, repetição e o projeto de cada tarefa.
+  - Um clique conclui a tarefa, com "Desfazer" por alguns segundos.
+  - "Adicionar tarefa" abre o app do Todoist na tela de nova tarefa, com tudo o que ele oferece.
+  - Pela voz: "o que tenho pra hoje?", "adiciona pagar a luz amanhã" (cria direto; sem data, entra para hoje) e "concluí pagar a luz" (o Nexo pergunta antes de marcar).
+- Mini player da música e os aparelhos da Casa com liga/desliga.
+
+O Todoist usa o token pessoal da sua conta (Configurações > Todoist). Ele fica cifrado no PC, e as tarefas não são gravadas localmente: o Nexo lê do Todoist na hora.
+
 ### Foco
 
 - Login com e-mail e senha ou com Google, pela mesma conta do Supabase do FocoAprova.
-- Pomodoro com foco e pausa, com o timer e uma barrinha de progresso na pílula fechada.
+- Pomodoro com foco e pausa, com o timer e o anel de progresso na ilha fechada.
 - Resumo do dia: matérias, revisões e contagem para a prova.
 - Os dados sincronizam com o app do celular e com a web.
 
@@ -62,7 +93,7 @@ Controla o Spotify do PC pela Web API (precisa de conta Premium).
 - **Sua Biblioteca**: Músicas Curtidas, playlists, álbuns, artistas, podcasts e episódios salvos, com filtros, ordem (recentes ou alfabética) e busca. Abrir um item lista as faixas e permite tocar a partir de qualquer uma.
 - **Busca**: com o campo vazio, mostra as buscas recentes do Nexo (guardadas só no PC) e as tocadas recentemente.
 - Se o app do Spotify não estiver aberto ou não houver dispositivo ativo, o Nexo abre o app e transfere a reprodução para o PC.
-- Na pílula fechada: capa, equalizador e nome da música. Passar o mouse na capa mostra play/pause e próxima.
+- Na ilha fechada: ondas, letra e capa. Clicar na capa pausa ou continua, e o espiar mostra o mini player.
 
 Limites do Spotify para apps pessoais: só aparecem as faixas das **suas** playlists (as de outras pessoas tocam do começo) e o "top músicas" dos artistas não é liberado (o Nexo usa a busca no lugar).
 
@@ -124,12 +155,13 @@ Abrem pela engrenagem da pílula, pelo menu da bandeja ou com `Ctrl+Shift+,`. É
 
 | Seção | O que tem |
 | --- | --- |
-| Geral | Iniciar com o Windows, atalho da pílula (gravável), monitor da pílula, reduzir animações |
-| Aparência | O que mostrar na pílula fechada e a ordem das abas |
+| Geral | Iniciar com o Windows, atalho da pílula (gravável), monitor da pílula, reduzir animações e a cidade do clima |
+| Aparência | O que mostrar na ilha fechada, ondas que reagem ao som, letra da música na ilha e a ordem das abas |
 | Foco | Conta, tempos do Pomodoro e notificações |
 | Casa | Status, reconectar, nome e ícone de cada aparelho |
 | Música | Conta do Spotify, Client ID e Redirect URI |
 | Sistema | Editor da lista liberada e "Ao bloquear: duplicar telas" |
+| Todoist | Token pessoal (cifrado no PC) e desconectar |
 | Assistente | Microfone, sensibilidade, conversa contínua, som ao ativar, mudo, histórico de ativações dos últimos 7 dias (com "Não fui eu"), chave do Groq, o que o Nexo aprendeu e um campo para testar digitando |
 | Sobre | Versão, GitHub, pasta de dados e reiniciar servidores |
 
@@ -142,7 +174,9 @@ Abrem pela engrenagem da pílula, pelo menu da bandeja ou com `Ctrl+Shift+,`. É
 | App desktop | Electron 39 |
 | Interface | React 19 + Vite 7 |
 | Conta e dados do Foco | Supabase (`@supabase/supabase-js`) |
-| Música | Spotify Web API com OAuth PKCE |
+| Música | Spotify Web API com OAuth PKCE; letras do LRCLIB |
+| Tarefas | Todoist API v1 |
+| Clima | Open-Meteo |
 | Servidor da Casa | Python 3.10+ com FastAPI, Uvicorn e TinyTuya |
 | Servidor do assistente | Python 3.10+ com FastAPI, Uvicorn, sounddevice, Vosk, Kokoro e pycaw |
 | Transcrição e entendimento | Groq (Whisper e modelos com ferramentas) |
@@ -387,6 +421,7 @@ Tudo o que é pessoal fica fora do repositório, em `%APPDATA%\Nexo\`:
   casa\              devices.json, token e cache de IPs
   assistente\        token, chave do Groq, microfone escolhido, memória, modelos de voz
   musica\            Client ID, login (cifrado), cache da biblioteca e buscas recentes
+  todoist\           token pessoal (cifrado)
   icones\            cache dos ícones dos atalhos
   sistema.json       lista liberada de sites e programas
   preferencias.json  preferências das Configurações
@@ -399,9 +434,12 @@ Tudo o que é pessoal fica fora do repositório, em `%APPDATA%\Nexo\`:
 - A interface roda com `contextIsolation` e `sandbox`. Ela só acessa o sistema pelas funções expostas em `preload.js`, e o processo principal valida cada pedido.
 - O Sistema só abre o que está na lista liberada, sem shell: a interface, o reconhecedor de voz e a IA só escolhem um **id** da lista; o caminho ou a URL real vem do `sistema.json`. Texto falado só entra como termo de pesquisa, codificado num modelo fixo de URL.
 - Os planos de ação da IA são validados contra o esquema de cada ação (tipos, faixas e valores permitidos). No infravermelho, só são aceitos comandos que o aparelho tem.
-- Excluir algo (itens da lista liberada, buscas recentes, o que o assistente aprendeu) sempre pede confirmação.
+- Excluir algo (itens da lista liberada, buscas recentes, o que o assistente aprendeu) e desconectar contas sempre pedem confirmação.
+- As ondas da música usam o áudio do sistema pelo loopback do Windows: o processo principal libera **só áudio** e só para a ilha (pedidos com imagem da tela são recusados), e apenas o nível de cada faixa vira altura de barra.
+- Saem do PC só os nomes necessários: a cidade (Open-Meteo), o nome da música e do artista (LRCLIB) e as tarefas que você cria ou conclui (Todoist).
 
 ## Próximos passos
 
+- **Resumo da manhã:** "Oi, Nexo, bom dia" fala a hora, o clima e as tarefas do dia, e um agendador roda isso sozinho no horário escolhido.
 - **Rotinas:** combinar ações dos módulos (por exemplo, "ao começar o foco, ligar a luz da mesa"), usando o registro de `src/core/acoes.js`. Pela voz, já dá para ensinar atalhos assim ao assistente.
 - **Palavra de ativação treinada:** se o Vosk der alarme falso ou não ouvir bem, treinar um modelo do openWakeWord com amostras de voz, localmente.

@@ -10,6 +10,8 @@ import '../styles/painel.css';
 import '../styles/casa.css';
 import '../styles/sistema.css';
 import '../styles/musica.css';
+import '../styles/inicio.css';
+import '../styles/ilha.css';
 import './demo.css';
 import Demo from './Demo';
 

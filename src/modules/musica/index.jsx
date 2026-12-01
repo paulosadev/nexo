@@ -1,6 +1,6 @@
 import { useMusica } from './useMusica';
 import PainelMusica from './PainelMusica';
-import Indicador, { indicadorAtivo } from './Indicador';
+import { Capa, Espiar, LetraOuHora, Ondas, Titulo, chaveDestaque, corDaIlha, indicadorAtivo } from './Indicador';
 import { IconeMusica } from '../../core/icones';
 
 // Música: Spotify (Web API + OAuth PKCE). Login e tokens ficam no processo principal.
@@ -9,7 +9,8 @@ export default {
   nome: 'Música',
   Icone: IconeMusica,
   usarEstado: useMusica,
-  Indicador,
+  // na ilha: ondas à esquerda, capa à direita e o nome no centro (hover/troca de faixa)
+  ilha: { esquerda: Ondas, centro: LetraOuHora, direita: Capa, destaque: Titulo, espiar: Espiar, chaveDestaque, cor: corDaIlha },
   indicadorAtivo,
   Painel: PainelMusica,
 };

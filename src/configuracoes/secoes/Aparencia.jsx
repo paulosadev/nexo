@@ -1,9 +1,10 @@
-import { IconeCasa, IconeFoco, IconeMusica, IconeSistema } from '../../core/icones';
+import { IconeCasa, IconeFoco, IconeMusica, IconeSistema, IconeVisao } from '../../core/icones';
 import { definirPreferencia, usePreferencias } from '../../core/usePreferencias';
-import { Cabecalho, Escolha, Grupo, Linha } from '../controles';
+import { Cabecalho, Escolha, Grupo, Interruptor, Linha } from '../controles';
 import { IconeDescer, IconeOrdem, IconePilula, IconeSubir } from '../icones';
 
 const ABAS = {
+  inicio: { nome: 'Início', Icone: IconeVisao },
   foco: { nome: 'Foco', Icone: IconeFoco },
   casa: { nome: 'Casa', Icone: IconeCasa },
   musica: { nome: 'Música', Icone: IconeMusica },
@@ -14,7 +15,7 @@ const NA_PILULA = [
   { valor: 'ambos', rotulo: 'Timer e música' },
   { valor: 'timer', rotulo: 'Só o timer do Pomodoro' },
   { valor: 'musica', rotulo: 'Só a música' },
-  { valor: 'nada', rotulo: 'Nada (só a marca)' },
+  { valor: 'nada', rotulo: 'Nada (só a hora)' },
 ];
 
 export default function Aparencia() {
@@ -32,13 +33,27 @@ export default function Aparencia() {
     <>
       <Cabecalho titulo="Aparência" />
       <Grupo>
-        <Linha icone={IconePilula} titulo="Na pílula fechada" descricao="O que aparece ao lado da marca quando a pílula está recolhida.">
+        <Linha icone={IconePilula} titulo="Na pílula fechada" descricao="O que aparece na ilha (pílula recolhida) além da hora.">
           <Escolha
             valor={prefs.pilulaMostra}
             opcoes={NA_PILULA}
             rotulo="O que mostrar na pílula fechada"
             aoMudar={(v) => definirPreferencia('pilulaMostra', v)}
           />
+        </Linha>
+        <Linha
+          icone={IconeMusica}
+          titulo="Ondas que reagem ao som"
+          descricao="Com música tocando, as barras da ilha acompanham o áudio do PC (só o volume de cada faixa, nada é gravado). Desligado, elas só balançam no começo da faixa e gastam menos."
+        >
+          <Interruptor ligado={prefs.ondasReais} rotulo="Ondas que reagem ao som" aoMudar={(v) => definirPreferencia('ondasReais', v)} />
+        </Linha>
+        <Linha
+          icone={IconeMusica}
+          titulo="Letra da música na ilha"
+          descricao="Com música tocando, a linha atual da letra aparece no lugar da hora (letras do LRCLIB, gratuito; só o nome da música e do artista saem do PC)."
+        >
+          <Interruptor ligado={prefs.letraNaIlha} rotulo="Letra da música na ilha" aoMudar={(v) => definirPreferencia('letraNaIlha', v)} />
         </Linha>
       </Grupo>
 

@@ -1,0 +1,637 @@
+/* ---------- aba Início: hora e clima | tarefas do Todoist | música e Casa ---------- */
+.painel-modulo.painel-inicio {
+  display: grid;
+  grid-template-columns: 200px minmax(0, 1fr) 236px;
+  gap: 14px;
+  padding: 14px 20px 20px;
+}
+
+.inicio-cartao {
+  border-radius: 22px;
+  background: linear-gradient(180deg, #121a23, #0d1319);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+
+/* coluna 1 */
+.inicio-agora {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 6px 4px 0;
+}
+
+.inicio-saudacao {
+  font-size: 13px;
+  color: var(--texto2);
+}
+
+.inicio-hora {
+  margin-top: 2px;
+  font-family: var(--display);
+  font-size: 46px;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  color: var(--texto);
+}
+
+.inicio-data {
+  margin-top: 6px;
+  font-size: 13px;
+  color: var(--texto2);
+}
+
+.inicio-data::first-letter {
+  text-transform: uppercase;
+}
+
+.inicio-clima {
+  margin-top: auto;
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 14px;
+  border-radius: 20px;
+  background: radial-gradient(120% 120% at 0% 0%, rgba(155, 203, 255, 0.16), transparent 60%), rgba(255, 255, 255, 0.03);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  color: var(--destaque);
+}
+
+.inicio-clima > div {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.inicio-clima strong {
+  font-family: var(--display);
+  font-size: 22px;
+  line-height: 1.05;
+  color: var(--texto);
+}
+
+.inicio-clima strong small {
+  font-family: 'Segoe UI', system-ui, sans-serif;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--texto2);
+}
+
+.inicio-clima span {
+  font-size: 11.5px;
+  color: var(--texto2);
+}
+
+.inicio-condicao::first-letter {
+  text-transform: uppercase;
+}
+
+.inicio-condicao {
+  color: var(--texto) !important;
+  font-size: 12.5px !important;
+}
+
+.inicio-cidade {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--fraco) !important;
+}
+
+.inicio-vazio {
+  font-size: 12px;
+  color: var(--texto2);
+}
+
+/* coluna 2: Todoist */
+.inicio-tarefas {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 14px 8px 10px 14px;
+}
+
+.inicio-tarefas header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 0 8px 8px 2px;
+}
+
+.inicio-tarefas header strong {
+  font-family: var(--display);
+  font-size: 16px;
+}
+
+.inicio-tarefas header span {
+  font-size: 12px;
+  color: var(--texto2);
+}
+
+.inicio-tarefas header em {
+  font-style: normal;
+  color: var(--ambar);
+}
+
+.inicio-lista {
+  flex: 1;
+  min-height: 0;
+  margin: 0;
+  padding: 0 6px 0 0;
+  overflow-y: auto;
+  list-style: none;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.15) transparent;
+}
+
+.inicio-lista ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.inicio-lista li.inicio-grupo {
+  display: block;
+  padding: 0;
+  border: none;
+}
+
+.inicio-lista li:not(.inicio-grupo) {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  min-height: 36px;
+  padding: 7px 2px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.045);
+  transition: opacity 0.25s;
+}
+
+.inicio-lista ul li:last-child {
+  border-bottom: none;
+}
+
+/* seção do projeto (como no quadro do Todoist) */
+.inicio-secao {
+  display: block;
+  margin: 8px 2px 2px;
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: var(--texto2);
+}
+
+.inicio-grupo:first-child .inicio-secao {
+  margin-top: 0;
+}
+
+.inicio-secao small {
+  margin-left: 4px;
+  font-weight: 600;
+  color: var(--fraco);
+}
+
+.inicio-tarefa {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.inicio-tarefa-descricao {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11.5px;
+  color: var(--texto2);
+}
+
+.inicio-tarefa-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  margin-top: 1px;
+}
+
+.inicio-data-tarefa {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  color: var(--texto2);
+}
+
+/* cores de data como no Todoist */
+.inicio-data-tarefa.hoje {
+  color: #5bc48a;
+}
+
+.inicio-data-tarefa.amanha {
+  color: #efaf3f;
+}
+
+.inicio-data-tarefa.semana {
+  color: #b48cff;
+}
+
+.inicio-data-tarefa.atrasada {
+  color: #e07a6f;
+}
+
+.inicio-onde {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11px;
+  color: var(--fraco);
+}
+
+.inicio-check {
+  flex-shrink: 0;
+  margin-top: 1px;
+  width: 20px;
+  height: 20px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 1.6px solid rgba(255, 255, 255, 0.28);
+  border-radius: 50%;
+  background: transparent;
+  color: var(--destaque);
+  transition: border-color 0.15s, background 0.15s, scale 0.12s;
+}
+
+.inicio-check:hover {
+  border-color: var(--destaque);
+  background: rgba(155, 203, 255, 0.1);
+}
+
+.inicio-check:active {
+  scale: 0.88;
+}
+
+/* prioridade do Todoist na borda do círculo (4 = p1, urgente) */
+.prioridade-4 .inicio-check {
+  border-color: #e07a6f;
+}
+
+.prioridade-3 .inicio-check {
+  border-color: #efaf3f;
+}
+
+.prioridade-2 .inicio-check {
+  border-color: #7aa7ff;
+}
+
+.inicio-lista li.feita .inicio-check {
+  border-color: transparent;
+}
+
+.inicio-tarefa-titulo {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+  color: var(--texto);
+}
+
+.inicio-lista li.feita .inicio-tarefa-titulo {
+  color: var(--fraco);
+  text-decoration: line-through;
+}
+
+.inicio-selo {
+  flex-shrink: 0;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  color: var(--texto2);
+}
+
+.inicio-selo.atrasada {
+  background: rgba(239, 175, 63, 0.14);
+  color: var(--ambar);
+}
+
+.inicio-desfazer {
+  flex-shrink: 0;
+  font-size: 12px;
+}
+
+.inicio-nada {
+  justify-content: center;
+  color: var(--texto2);
+  font-size: 13px;
+}
+
+.inicio-erro {
+  margin: 4px 2px;
+  font-size: 12px;
+  color: var(--perigo);
+}
+
+.inicio-adicionar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 6px 0 0;
+  padding: 0 12px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.05);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.05);
+  color: var(--texto2);
+}
+
+.inicio-adicionar:focus-within {
+  box-shadow: inset 0 0 0 1px rgba(155, 203, 255, 0.45);
+  color: var(--destaque);
+}
+
+.inicio-adicionar input {
+  height: 34px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  font-size: 12.5px;
+}
+
+.vazio-todoist {
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 18px;
+  text-align: center;
+  color: var(--destaque);
+}
+
+.vazio-todoist strong {
+  color: var(--texto);
+  font-size: 14px;
+}
+
+.vazio-todoist span {
+  max-width: 260px;
+  font-size: 12.5px;
+  color: var(--texto2);
+}
+
+.botao-pilula {
+  margin-top: 6px;
+  padding: 9px 18px;
+  border: none;
+  border-radius: 999px;
+  background: var(--destaque);
+  color: var(--destaque-texto);
+  font-weight: 600;
+  font-size: 13px;
+  transition: scale 0.12s, filter 0.15s;
+}
+
+.botao-pilula:hover {
+  filter: brightness(1.08);
+}
+
+.botao-pilula:active {
+  scale: 0.96;
+}
+
+/* coluna 3: música e Casa */
+.inicio-lado {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.inicio-player {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px;
+}
+
+.inicio-player.parado {
+  gap: 8px;
+  padding: 14px;
+  font-size: 12.5px;
+  color: var(--texto2);
+}
+
+.inicio-player-capa {
+  flex-shrink: 0;
+  width: 40px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.07);
+}
+
+.inicio-player-capa img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.inicio-player-texto {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  line-height: 1.25;
+}
+
+.inicio-player-texto strong,
+.inicio-player-texto span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.inicio-player-texto strong {
+  font-size: 12.5px;
+}
+
+.inicio-player-texto span {
+  font-size: 11.5px;
+  color: var(--texto2);
+}
+
+.inicio-player-controles {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.inicio-player-controles {
+  flex-direction: row;
+}
+
+.inicio-player-controles button {
+  width: 26px;
+  height: 26px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--texto);
+  transition: background 0.15s, scale 0.12s;
+}
+
+.inicio-player-controles button:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.inicio-player-controles button.principal {
+  background: rgba(155, 203, 255, 0.16);
+  color: var(--destaque);
+}
+
+.inicio-player-controles button:active {
+  scale: 0.9;
+}
+
+.inicio-aparelhos {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  grid-auto-rows: 1fr;
+  gap: 8px;
+}
+
+.inicio-aparelho {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 11px 12px;
+  border: none;
+  border-radius: 18px;
+  background: linear-gradient(180deg, #121a23, #0d1319);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  color: var(--texto2);
+  text-align: left;
+  transition: background 0.25s, color 0.2s, scale 0.12s;
+}
+
+.inicio-aparelho span {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.inicio-aparelho small {
+  font-size: 11px;
+}
+
+.inicio-aparelho.ligado {
+  background: linear-gradient(180deg, rgba(155, 203, 255, 0.2), rgba(155, 203, 255, 0.05) 80%);
+  box-shadow: inset 0 1px 0 rgba(155, 203, 255, 0.25);
+  color: var(--texto);
+}
+
+.inicio-aparelho.ligado svg {
+  color: var(--destaque);
+}
+
+.inicio-aparelho:active:not(:disabled) {
+  scale: 0.96;
+}
+
+.inicio-aparelho:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+/* ---------- espiar da ilha: a próxima tarefa ao lado da hora ---------- */
+.espiar-tarefa {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 200px;
+  margin-left: 4px;
+  padding-left: 12px;
+  border-left: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.espiar-tarefa-ponto {
+  flex-shrink: 0;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--destaque);
+}
+
+.espiar-tarefa-ponto.atrasada {
+  background: var(--ambar);
+}
+
+.espiar-tarefa-texto {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  line-height: 1.2;
+  text-align: left;
+}
+
+.espiar-tarefa-texto strong,
+.espiar-tarefa-texto span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.espiar-tarefa-texto strong {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--texto);
+}
+
+.espiar-tarefa-texto span {
+  font-size: 10.5px;
+  color: var(--texto2);
+}
+
+/* "Adicionar tarefa" (abre o formulário) */
+button.inicio-adicionar {
+  width: calc(100% - 6px);
+  height: 34px;
+  border: none;
+  font-size: 12.5px;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+}
+
+button.inicio-adicionar:hover {
+  background: rgba(155, 203, 255, 0.1);
+  color: var(--destaque);
+}
+
+.inicio-no-todoist {
+  margin-left: auto;
+  font-size: 11px;
+  color: var(--fraco);
+}
+
+button.inicio-adicionar:hover .inicio-no-todoist {
+  color: var(--destaque);
+}

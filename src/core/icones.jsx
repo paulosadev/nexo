@@ -22,7 +22,7 @@ function Svg({ tamanho = 16, children, ...resto }) {
 export function LogoNexo({ tamanho = 14 }) {
   return (
     <svg width={tamanho} height={tamanho} viewBox="66 4 124 208" aria-hidden="true" className="logo-nexo">
-      <path d="M84 8 H172 V30 a16 16 0 0 1 -16 16 H100 a16 16 0 0 1 -16 -16 Z" fill="#9bcbff" />
+      <path d="M84 8 H172 V30 a16 16 0 0 1 -16 16 H100 a16 16 0 0 1 -16 -16 Z" style={{ fill: 'var(--logo-acento, #9bcbff)' }} />
       <path d="M78 206 V86 H102 L154 166 V86 H178 V206 H154 L102 126 V206 Z" fill="currentColor" />
     </svg>
   );
@@ -305,5 +305,85 @@ export const IconeMicrofoneMudo = (p) => (
     <path d="M18.4 12.4c.07-.45.1-.9.1-1.4" />
     <path d="M12 17.5V21" />
     <path d="m3 3 18 18" />
+  </Svg>
+);
+
+// aba Início: um painel com quatro blocos
+export const IconeVisao = (p) => (
+  <Svg {...p}>
+    <rect x="4" y="4" width="7" height="7" rx="2" />
+    <rect x="13" y="4" width="7" height="7" rx="2" />
+    <rect x="4" y="13" width="7" height="7" rx="2" />
+    <rect x="13" y="13" width="7" height="7" rx="2" />
+  </Svg>
+);
+
+export const IconeTarefa = (p) => (
+  <Svg {...p}>
+    <circle cx="12" cy="12" r="8.5" />
+    <path d="m8.5 12.2 2.4 2.4 4.6-5" />
+  </Svg>
+);
+
+export const IconeAdicionar = (p) => (
+  <Svg {...p}>
+    <path d="M12 5v14M5 12h14" />
+  </Svg>
+);
+
+// clima
+export const IconeSol = (p) => (
+  <Svg {...p}>
+    <circle cx="12" cy="12" r="4" />
+    <path d="M12 2.5v2M12 19.5v2M4.6 4.6l1.4 1.4M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4 6 18M18 6l1.4-1.4" />
+  </Svg>
+);
+
+export const IconeNuvem = (p) => (
+  <Svg {...p}>
+    <path d="M7 18h10a4 4 0 0 0 .6-7.95A6 6 0 0 0 6.2 9.6 4.25 4.25 0 0 0 7 18Z" />
+  </Svg>
+);
+
+export const IconeSolNuvem = (p) => (
+  <Svg {...p}>
+    <path d="M8.5 4.5v1.3M3.8 9.2h1.3M5.2 5.9l.9.9M12 6.4a3.6 3.6 0 0 0-6.3 3.2" />
+    <path d="M9 19h8.5a3.5 3.5 0 0 0 .5-6.96 5 5 0 0 0-9.6-1.3A3.75 3.75 0 0 0 9 19Z" />
+  </Svg>
+);
+
+export const IconeChuva = (p) => (
+  <Svg {...p}>
+    <path d="M7 15h10a4 4 0 0 0 .6-7.95A6 6 0 0 0 6.2 6.6 4.25 4.25 0 0 0 7 15Z" />
+    <path d="m9 18-1 2.5M13 18l-1 2.5M17 18l-1 2.5" />
+  </Svg>
+);
+
+export const IconeTempestade = (p) => (
+  <Svg {...p}>
+    <path d="M7 15h10a4 4 0 0 0 .6-7.95A6 6 0 0 0 6.2 6.6 4.25 4.25 0 0 0 7 15Z" />
+    <path d="m12.5 15-2 3.5h3l-2 3.5" />
+  </Svg>
+);
+
+export const IconeNeblina = (p) => (
+  <Svg {...p}>
+    <path d="M4 10h16M6 14h12M8 18h8M7 6h10" />
+  </Svg>
+);
+
+export const IconeCalendario = (p) => (
+  <Svg {...p}>
+    <rect x="4" y="5" width="16" height="15" rx="3" />
+    <path d="M4 10h16M9 3v4M15 3v4" />
+  </Svg>
+);
+
+export const IconeRepetir = (p) => (
+  <Svg {...p}>
+    <path d="M4 12a7 7 0 0 1 12-4.9L18 9" />
+    <path d="M18 4v5h-5" />
+    <path d="M20 12a7 7 0 0 1-12 4.9L6 15" />
+    <path d="M6 20v-5h5" />
   </Svg>
 );

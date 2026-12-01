@@ -5,7 +5,7 @@ import { useHoje } from './lib/useHoje';
 import { usePomodoro } from './lib/usePomodoro';
 import { configurado, supabase } from './supabase';
 import PainelFoco from './PainelFoco';
-import { IconeFoco } from '../../core/icones';
+import { IconeFoco, IconePausa, IconePlay, IconeVoltar } from '../../core/icones';
 
 // sessão do Supabase + Pomodoro + dados de hoje. Fica vivo com o painel
 // fechado: o timer continua contando e aparece na barra.
@@ -71,6 +71,84 @@ function Indicador({ estado }) {
   return <span className={`indicador-timer timer-${tipo}`}>{formatarTimer(segundos)}</span>;
 }
 
+const tipoTimer = ({ modo, rodando }) => (!rodando ? 'parado' : modo === 'foco' ? 'foco' : 'pausa');
+
+// anel de progresso (esquerda da ilha, e dentro da bolha no split)
+function Anel({ estado, tamanho = 18, children }) {
+  const { pomodoro } = estado;
+  const r = tamanho / 2 - 1.75;
+  const volta = 2 * Math.PI * r;
+  return (
+    <span className={`ilha-anel timer-${tipoTimer(pomodoro)}`} style={{ width: tamanho, height: tamanho }}>
+      <svg width={tamanho} height={tamanho} viewBox={`0 0 ${tamanho} ${tamanho}`} aria-hidden="true">
+        <circle cx={tamanho / 2} cy={tamanho / 2} r={r} className="ilha-anel-trilho" />
+        <circle
+          cx={tamanho / 2}
+          cy={tamanho / 2}
+          r={r}
+          className="ilha-anel-progresso"
+          strokeDasharray={volta}
+          strokeDashoffset={volta * (1 - (pomodoro.progresso ?? 0))}
+        />
+      </svg>
+      {children}
+    </span>
+  );
+}
+
+const AnelIlha = ({ estado }) => <Anel estado={estado} />;
+
+// split: com a música na ilha, o Pomodoro vai para a bolha ao lado (anel + minutos)
+function Bolha({ estado }) {
+  const { segundos } = estado.pomodoro;
+  return (
+    <Anel estado={estado} tamanho={20}>
+      <span className="ilha-anel-minutos">{Math.ceil(segundos / 60)}</span>
+    </Anel>
+  );
+}
+
+// controles do clique na ilha: param no botão (não abrem o painel)
+function noBotao(fn) {
+  return {
+    role: 'button',
+    onMouseDown: (e) => {
+      if (e.button !== 0) return;
+      e.stopPropagation();
+      e.preventDefault();
+      fn();
+    },
+    onClick: (e) => e.stopPropagation(),
+  };
+}
+
+const NOME_MODO = { foco: 'Foco', pausa: 'Pausa', pausaLonga: 'Pausa longa' };
+
+// "espiar" (mouse parado sobre a ilha): timer grande, ciclo e controles
+function Espiar({ estado }) {
+  const { pomodoro } = estado;
+  const { rodando, segundos, modo, ciclos, config } = pomodoro;
+  return (
+    <span className="espiar espiar-foco">
+      <Anel estado={estado} tamanho={30} />
+      <span className="espiar-texto">
+        <strong className={`timer-${tipoTimer(pomodoro)}`}>{formatarTimer(segundos)}</strong>
+        <span>
+          {NOME_MODO[modo] ?? 'Foco'} · {Math.min(ciclos + (modo === 'foco' ? 1 : 0), config.ciclosParaLonga)}/{config.ciclosParaLonga}
+        </span>
+      </span>
+      <span className="espiar-controles">
+        <span className="espiar-botao" aria-label={rodando ? 'Pausar' : 'Continuar'} title={rodando ? 'Pausar' : 'Continuar'} {...noBotao(pomodoro.alternar)}>
+          {rodando ? <IconePausa tamanho={13} /> : <IconePlay tamanho={13} />}
+        </span>
+        <span className="espiar-botao" aria-label="Reiniciar" title="Reiniciar" {...noBotao(pomodoro.reiniciar)}>
+          <IconeVoltar tamanho={13} />
+        </span>
+      </span>
+    </span>
+  );
+}
+
 // barrinha de progresso no pé do notch enquanto o timer roda
 function Progresso({ estado }) {
   const { session, pomodoro } = estado;
@@ -88,7 +166,8 @@ export default {
   nome: 'Foco',
   Icone: IconeFoco,
   usarEstado,
-  Indicador,
+  // na ilha: o timer no centro (no lugar da hora)
+  ilha: { esquerda: AnelIlha, centro: Indicador, bolha: Bolha, espiar: Espiar },
   indicadorAtivo,
   Progresso,
   Painel: PainelFoco,

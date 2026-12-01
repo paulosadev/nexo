@@ -8,6 +8,6 @@ export default {
   nome: 'Casa',
   Icone: IconeCasa,
   usarEstado: useCasa,
-  Indicador: null,
+  ilha: null,
   Painel: PainelCasa,
 };

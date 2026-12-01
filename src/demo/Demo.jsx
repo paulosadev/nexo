@@ -1,11 +1,20 @@
+import { useEffect } from 'react';
 import Notch from '../core/Notch';
+import { mostrarAviso } from '../core/avisos';
+import { IconeAr, IconeVolume } from '../core/icones';
 import { MODULOS } from '../core/modulos';
 import { dataLocalISO } from '../modules/foco/lib/data';
 
 const nada = () => {};
 
-// ?cena=fechada | fechada-musica | fechada-ambos | fechada-pausado | casa | foco | musica | sistema
-const cena = new URLSearchParams(location.search).get('cena') ?? 'fechada';
+// ?cena=fechada-vazia | fechada | fechada-musica | fechada-ambos | fechada-pausado | casa | foco | musica | sistema
+const params = new URLSearchParams(location.search);
+const cena = params.get('cena') ?? 'fechada';
+// ?aviso=volume | casa: um aviso rápido na ilha (fica até a captura)
+const AVISOS = {
+  volume: { chave: 'volume', icone: IconeVolume, texto: '62%', valor: 0.62, duracao: 60000 },
+  casa: { chave: 'casa', icone: IconeAr, texto: 'Ar-condicionado em 20°', duracao: 60000 },
+};
 
 function daquiA(dias) {
   const d = new Date();
@@ -186,8 +195,46 @@ const sistema = {
   tentarVolume: nada,
 };
 
+// aba Início (tarefas e clima fictícios)
+const dia = (n) => {
+  const x = new Date();
+  x.setDate(x.getDate() + n);
+  return dataLocalISO(x);
+};
+const tarefas = [
+  { id: 't1', titulo: 'Resultado do processo seletivo', descricao: 'Conferir no site da banca', prioridade: 1, data: dia(0), hora: '12:00', atrasada: false, recorrente: false, projeto: 'Inbox', secao: null },
+  { id: 't2', titulo: 'Pagar a conta de luz', descricao: null, prioridade: 4, data: dia(-1), hora: null, atrasada: true, recorrente: false, projeto: 'Meu dia', secao: 'Prioridade' },
+  { id: 't3', titulo: 'Checar o andamento do pedido', descricao: null, prioridade: 3, data: dia(0), hora: '09:00', atrasada: false, recorrente: false, projeto: 'Meu dia', secao: 'Prioridade' },
+  { id: 't4', titulo: 'Estudar', descricao: null, prioridade: 1, data: dia(0), hora: '09:00', atrasada: false, recorrente: true, projeto: 'Estudos', secao: null },
+  { id: 't5', titulo: 'Consulta no dentista', descricao: 'Chegar 15 min antes', prioridade: 2, data: dia(0), hora: '14:00', atrasada: false, recorrente: false, projeto: 'Saúde', secao: null },
+  { id: 't6', titulo: 'Comprar pão e café', descricao: null, prioridade: 1, data: dia(0), hora: null, atrasada: false, recorrente: false, projeto: 'Meu dia', secao: 'Se der tempo' },
+];
+const inicio = {
+  situacao: { conectado: true },
+  conectado: true,
+  tarefas,
+  pendentes: tarefas.filter((t) => t.id !== 't6'),
+  proxima: tarefas[1],
+  concluidas: { t6: true },
+  erro: null,
+  concluir: nada,
+  desfazer: nada,
+  adicionar: nada,
+  abrirTodoist: nada,
+  recarregar: nada,
+  cidade: 'Recife',
+  clima: {
+    cidade: 'Recife, Pernambuco',
+    agora: { temperatura: 29, sensacao: 32, condicao: 'parcialmente nublado' },
+    hoje: { minima: 24, maxima: 31, chance_chuva_pct: 20 },
+  },
+  erroClima: null,
+  abrirConfiguracoes: nada,
+};
+
 // pílula fechada: fechada (só timer) | fechada-musica | fechada-ambos | fechada-pausado
 const FECHADAS = {
+  'fechada-vazia': { foco: { ...foco, session: null }, musica: { ...musica, conectado: false } },
   fechada: { foco, musica: { ...musica, conectado: false } },
   'fechada-musica': { foco: { ...foco, session: null }, musica },
   'fechada-ambos': { foco, musica },
@@ -198,8 +245,12 @@ const FECHADAS = {
 };
 
 export default function Demo() {
+  useEffect(() => {
+    const a = AVISOS[params.get('aviso')];
+    if (a) setTimeout(() => mostrarAviso(a), 300);
+  }, []);
   const fechada = FECHADAS[cena];
   const janela = { expandida: !fechada, modulo: fechada ? 'foco' : cena };
-  const estados = { foco, casa, musica, sistema, ...fechada };
+  const estados = { inicio, foco, casa, musica, sistema, ...fechada };
   return <Notch modulos={MODULOS} estados={estados} janela={janela} />;
 }

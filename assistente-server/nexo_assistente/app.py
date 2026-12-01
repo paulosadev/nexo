@@ -10,7 +10,7 @@ import os
 import secrets
 from contextlib import asynccontextmanager
 
-from fastapi import Depends, FastAPI, Header, HTTPException
+from fastapi import Depends, FastAPI, Header, HTTPException, Query
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
@@ -52,6 +52,7 @@ voz = Voz(pasta_dados(), eventos.emitir, entendedor, ativacoes)
 async def ciclo_de_vida(_app):
     eventos.loop = asyncio.get_running_loop()
     preparar_voz(pasta_dados())  # carrega a Dora em segundo plano
+    volume.vigiar(eventos.emitir)  # aviso de volume na ilha (evento do Windows)
     voz.iniciar()
     yield
     voz.parar()
@@ -295,3 +296,14 @@ def marcar_ativacao(pedido: PedidoMarcar):
     if not ativacoes.marcar(pedido.id, pedido.falso):
         raise HTTPException(status_code=404, detail="Ativação não encontrada")
     return {"ativacoes": ativacoes.listar()}
+
+
+# ---------------------------------------------------------------- clima (aba Início)
+@app.get("/clima", dependencies=[Depends(exigir_token)])
+def ver_clima(cidade: str = Query(min_length=1, max_length=80)):
+    from .clima import ErroClima, clima
+
+    try:
+        return clima(cidade)
+    except ErroClima as e:
+        raise HTTPException(status_code=404, detail=str(e))

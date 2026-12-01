@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { definirPreferencia, usePreferencias } from '../../core/usePreferencias';
-import { Cabecalho, Escolha, GravadorAtalho, Grupo, Interruptor, Linha } from '../controles';
+import { Cabecalho, Escolha, GravadorAtalho, Grupo, Interruptor, Linha, Texto } from '../controles';
+import { IconeSol } from '../../core/icones';
 import { IconeIniciar, IconeMonitor, IconeMovimento, IconeTeclado } from '../icones';
 
 export function useEstadoApp() {
@@ -61,6 +62,9 @@ export default function Geral() {
             rotulo="Reduzir animações"
             aoMudar={(v) => definirPreferencia('reduzirAnimacoes', v)}
           />
+        </Linha>
+        <Linha icone={IconeSol} titulo="Cidade" descricao="Para o clima na aba Início. Só o nome da cidade sai do PC (Open-Meteo, sem cadastro).">
+          <Texto valor={prefs.cidade} placeholder="Ex.: Recife" rotulo="Cidade" largura={200} maxLength={80} aoSalvar={(v) => definirPreferencia('cidade', v)} />
         </Linha>
       </Grupo>
     </>

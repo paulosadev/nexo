@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { IconeCasa, IconeEngrenagem, IconeFoco, IconeMusica, IconeSistema, LogoNexo } from '../core/icones';
+import { IconeCasa, IconeEngrenagem, IconeFoco, IconeMusica, IconeSistema, IconeTarefa, LogoNexo } from '../core/icones';
 import { IconeAparencia, IconeAssistente, IconeSobre } from './icones';
 import Geral from './secoes/Geral';
 import Aparencia from './secoes/Aparencia';
@@ -8,6 +8,7 @@ import Casa from './secoes/Casa';
 import Musica from './secoes/Musica';
 import Sistema from './secoes/Sistema';
 import Assistente from './secoes/Assistente';
+import Todoist from './secoes/Todoist';
 import Sobre from './secoes/Sobre';
 
 const SECOES = [
@@ -18,6 +19,7 @@ const SECOES = [
   { id: 'musica', nome: 'Música', Icone: IconeMusica, Componente: Musica },
   { id: 'sistema', nome: 'Sistema', Icone: IconeSistema, Componente: Sistema },
   { id: 'assistente', nome: 'Assistente', Icone: IconeAssistente, Componente: Assistente },
+  { id: 'todoist', nome: 'Todoist', Icone: IconeTarefa, Componente: Todoist },
   { id: 'sobre', nome: 'Sobre', Icone: IconeSobre, Componente: Sobre },
 ];
 

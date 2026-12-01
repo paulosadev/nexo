@@ -26,6 +26,17 @@ contextBridge.exposeInMainWorld('nexo', {
     notificar: (titulo, corpo) => ipcRenderer.send('notificar', titulo, corpo),
     loginGoogle: (url) => ipcRenderer.invoke('auth:google', url),
   },
+  todoist: {
+    situacao: () => ipcRenderer.invoke('todoist:situacao'),
+    salvarToken: (token) => ipcRenderer.invoke('todoist:salvar-token', token),
+    desconectar: () => ipcRenderer.invoke('todoist:desconectar'),
+    hoje: () => ipcRenderer.invoke('todoist:hoje'),
+    tarefas: () => ipcRenderer.invoke('todoist:tarefas'),
+    adicionar: (texto, quando) => ipcRenderer.invoke('todoist:adicionar', texto, quando),
+    concluir: (id) => ipcRenderer.invoke('todoist:concluir', id),
+    abrirApp: (tela) => ipcRenderer.invoke('todoist:abrir-app', tela),
+    reabrir: (id) => ipcRenderer.invoke('todoist:reabrir', id),
+  },
   casa: {
     status: () => ipcRenderer.invoke('casa:status'),
     reconectar: () => ipcRenderer.invoke('casa:reconectar'),
@@ -87,12 +98,14 @@ contextBridge.exposeInMainWorld('nexo', {
     responder: (dados) => ipcRenderer.invoke('assistente:responder', dados),
     memoria: () => ipcRenderer.invoke('assistente:memoria'),
     ativacoes: () => ipcRenderer.invoke('assistente:ativacoes'),
+    clima: (cidade) => ipcRenderer.invoke('assistente:clima', cidade),
     marcarAtivacao: (id, falso) => ipcRenderer.invoke('assistente:marcar-ativacao', id, falso),
     esquecer: (id) => ipcRenderer.invoke('assistente:esquecer', id),
     aoEvento: (callback) => ouvir('assistente:evento', callback),
   },
   // Música: os tokens do Spotify nunca chegam aqui
   musica: {
+    letra: (faixa) => ipcRenderer.invoke('musica:letra', faixa),
     situacao: () => ipcRenderer.invoke('musica:situacao'),
     salvarClientId: (id) => ipcRenderer.invoke('musica:salvar-client-id', id),
     conectar: () => ipcRenderer.invoke('musica:conectar'),

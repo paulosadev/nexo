@@ -80,3 +80,35 @@ def mutar(mudo: bool) -> dict:
         return _estado(ep)
 
     return _com_endpoint(fn)
+
+
+# ---------------------------------------------------------------- aviso de mudança
+_vigia = None  # o callback precisa continuar vivo (referência) enquanto o servidor roda
+
+
+def vigiar(emitir):
+    """Avisa a pílula quando o volume ou o mudo mudam (teclas, Windows, outro app).
+    É evento do próprio Windows (Core Audio), sem ficar consultando."""
+    if not disponivel():
+        return
+    try:
+        from pycaw.callbacks import AudioEndpointVolumeCallback
+    except ImportError:
+        return
+
+    class Monitor(AudioEndpointVolumeCallback):
+        def on_notify(self, new_volume, new_mute, *_):
+            emitir("volume", {"nivel": round(new_volume * 100), "mudo": bool(new_mute)})
+
+    def rodar():
+        global _vigia
+        comtypes.CoInitializeEx(comtypes.COINIT_MULTITHREADED)
+        try:
+            ep = AudioUtilities.GetSpeakers().EndpointVolume
+            _vigia = Monitor()
+            ep.RegisterControlChangeNotify(_vigia)
+            threading.Event().wait()  # o callback chega em threads do próprio Windows
+        except Exception:  # noqa: BLE001 - sem aviso de volume, o resto segue
+            pass
+
+    threading.Thread(target=rodar, name="volume-vigia", daemon=True).start()

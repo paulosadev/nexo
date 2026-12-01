@@ -1,0 +1,461 @@
+/* ---------- design "ilha" (carregado por último) ----------
+   A forma, não a cor: a paleta azul continua. Abas compactas que se abrem com
+   mola, barra sem divisória, cartões sem a linha da borda (só um brilho fino no
+   topo, como vidro), cantos maiores e botões principais em pílula. */
+
+/* ---------- barra do painel aberto ---------- */
+.notch-painel::before {
+  display: none; /* sem a linha entre a barra e o painel */
+}
+
+.seletor {
+  display: flex;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.04);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.04);
+}
+
+.seletor-item {
+  height: 32px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 11px;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--texto2);
+  font-size: 12.5px;
+  font-weight: 600;
+  transition: background 0.25s, color 0.2s, padding var(--duracao-mola) var(--mola), scale 0.12s;
+}
+
+.seletor-rotulo {
+  max-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  opacity: 0;
+  transition: max-width var(--duracao-mola) var(--mola), margin var(--duracao-mola) var(--mola), opacity 0.18s;
+}
+
+.seletor-item:hover:not(.ativo) {
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--texto);
+}
+
+.seletor-item.ativo {
+  padding: 0 15px 0 13px;
+  background: rgba(155, 203, 255, 0.14);
+  color: var(--destaque);
+}
+
+.seletor-item.ativo .seletor-rotulo {
+  max-width: 90px;
+  margin-left: 7px;
+  opacity: 1;
+  transition: max-width var(--duracao-mola) var(--mola), margin var(--duracao-mola) var(--mola), opacity 0.25s 0.08s;
+}
+
+.botao-menu {
+  border-radius: 999px;
+}
+
+/* ---------- cartões: sem borda, brilho fino no topo, cantos maiores ---------- */
+.notch-painel :is(.aparelho, .atalho, .controles-card, .musica-card, .musica-palco) {
+  border-color: transparent;
+  border-radius: 22px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+
+.notch-painel .aparelho {
+  background: linear-gradient(180deg, #121a23, #0d1319);
+}
+
+.notch-painel .aparelho.ligado {
+  border-color: transparent;
+  background: linear-gradient(180deg, rgba(155, 203, 255, 0.16), rgba(155, 203, 255, 0.04) 70%);
+  box-shadow: inset 0 1px 0 rgba(155, 203, 255, 0.22);
+}
+
+.notch-painel :is(.atalho, .controles-card, .musica-card) {
+  background: linear-gradient(180deg, #121a23, #0d1319);
+}
+
+.notch-painel .atalho:hover {
+  background: linear-gradient(180deg, #17212c, #0f161d);
+}
+
+/* botões principais em pílula */
+.notch-painel :is(.botao-energia, .botao-mudo) {
+  border-radius: 999px;
+  border-color: transparent;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.07);
+}
+
+.notch-painel .botao-energia[aria-pressed='true'] {
+  box-shadow: 0 6px 18px -8px rgba(155, 203, 255, 0.7);
+}
+
+.notch-painel .botao-quadrado {
+  border-color: transparent;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.05);
+}
+
+/* busca: pílula sem contorno */
+.notch-painel .busca-pilula {
+  border-color: transparent;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.05);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.05);
+}
+
+/* ---------- etapa A: molas calibradas, split, anel, espiar, avisos, cor da capa ---------- */
+:root {
+  /* expandir: response 0.517, dampingFraction 0.824 (islandcn, MIT) */
+  --mola-expandir: linear(0, 0.0282, 0.0948, 0.1755, 0.2658, 0.3587, 0.4575, 0.5426, 0.6203, 0.6898, 0.7557, 0.8073, 0.8509, 0.8871, 0.9168, 0.9427, 0.9612, 0.9756, 0.9874, 0.9952, 1.0009, 1.0047, 1.0073, 1.0086, 1.0091, 1.0091, 1.0087, 1.008, 1.0072, 1.0064, 1.0055, 1.0046, 1.0039, 1.0032, 1.0026, 1.002, 1.0016, 1.0012, 1.0009, 1.0006, 1);
+  --duracao-expandir: 0.75s;
+  /* recolher: response 0.479, dampingFraction 0.894 (islandcn, MIT) */
+  --mola-recolher: linear(0, 0.0233, 0.0781, 0.1439, 0.2266, 0.3045, 0.3903, 0.4644, 0.5412, 0.6045, 0.6678, 0.7183, 0.7629, 0.8059, 0.8391, 0.8706, 0.8944, 0.9166, 0.9332, 0.9484, 0.9595, 0.9686, 0.9768, 0.9826, 0.9877, 0.9912, 0.9943, 0.9964, 0.9981, 0.9992, 1.0001, 1.0006, 1.001, 1.0012, 1.0013, 1.0014, 1.0013, 1.0013, 1.0012, 1.0011, 1);
+  --duracao-recolher: 0.63s;
+  /* redimensionar: response 0.5, dampingFraction 0.82 (islandcn, MIT) */
+  --mola-redimensionar: linear(0, 0.0301, 0.0936, 0.1772, 0.2709, 0.3673, 0.4611, 0.549, 0.629, 0.7001, 0.7618, 0.8101, 0.8549, 0.892, 0.922, 0.9459, 0.9646, 0.979, 0.9896, 0.9974, 1.0028, 1.0063, 1.0084, 1.0095, 1.0098, 1.0096, 1.009, 1.0082, 1.0073, 1.0063, 1.0054, 1.0046, 1.0038, 1.0031, 1.0025, 1.0019, 1.0015, 1.0011, 1.0008, 1.0006, 1);
+  --duracao-redimensionar: 0.73s;
+  /* aparecer: response 0.483, dampingFraction 0.62 (islandcn, MIT) */
+  --mola-aparecer: linear(0, 0.0437, 0.1384, 0.263, 0.4, 0.5365, 0.6543, 0.7674, 0.8624, 0.9384, 0.9958, 1.0364, 1.0624, 1.0765, 1.0812, 1.079, 1.0728, 1.0633, 1.0524, 1.0412, 1.0306, 1.021, 1.0129, 1.0064, 1.0014, 0.9977, 0.9955, 0.9941, 0.9935, 0.9935, 0.9939, 0.9946, 0.9955, 0.9964, 0.9973, 0.9981, 0.9987, 0.9993, 0.9998, 1.0001, 1);
+  --duracao-aparecer: 0.86s;
+  /* split: response 0.505, dampingFraction 0.815 (islandcn, MIT) */
+  --mola-split: linear(0, 0.0296, 0.0921, 0.1748, 0.2676, 0.372, 0.4652, 0.5524, 0.6319, 0.7024, 0.7638, 0.8163, 0.8602, 0.8965, 0.9259, 0.9493, 0.9689, 0.9825, 0.9926, 0.9998, 1.0047, 1.0079, 1.0098, 1.0106, 1.0107, 1.0102, 1.0095, 1.0086, 1.0076, 1.0065, 1.0055, 1.0046, 1.0038, 1.0031, 1.0024, 1.0018, 1.0014, 1.001, 1.0007, 1.0005, 1);
+  --duracao-split: 0.74s;
+}
+
+/* abrir/fechar e mudar de tamanho com as molas calibradas */
+.notch {
+  transition: clip-path var(--duracao-redimensionar) var(--mola-redimensionar);
+}
+
+.notch.aberto {
+  transition: clip-path var(--duracao-expandir) var(--mola-expandir);
+}
+
+.ombro {
+  transition: transform var(--duracao-redimensionar) var(--mola-redimensionar);
+}
+
+.notch-sombra:has(.notch.aberto) .ombro {
+  transition: transform var(--duracao-expandir) var(--mola-expandir);
+}
+
+/* ---------- anel de progresso do Pomodoro ---------- */
+.ilha-anel {
+  position: relative;
+  display: grid;
+  place-items: center;
+  color: var(--destaque);
+}
+
+.ilha-anel svg {
+  position: absolute;
+  inset: 0;
+  transform: rotate(-90deg);
+}
+
+.ilha-anel-trilho {
+  fill: none;
+  stroke: rgba(255, 255, 255, 0.14);
+  stroke-width: 2.5;
+}
+
+.ilha-anel-progresso {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  transition: stroke-dashoffset 0.4s linear;
+}
+
+.ilha-anel.timer-pausa {
+  color: var(--ambar);
+}
+
+.ilha-anel.timer-parado {
+  color: var(--texto2);
+}
+
+.ilha-anel-minutos {
+  position: relative;
+  font-family: var(--display);
+  font-size: 8.5px;
+  font-weight: 700;
+  color: var(--texto);
+}
+
+/* com o anel na esquerda, o timer do centro não precisa do pontinho */
+.ilha-centro .indicador-timer::before {
+  display: none;
+}
+
+.ilha-centro .indicador-timer {
+  font-size: 12px;
+}
+
+/* ---------- split: a bolha ao lado da ilha ---------- */
+.ilha-bolha {
+  position: absolute;
+  top: 0;
+  left: calc(50% + var(--pw) / 2 + 6px);
+  width: 30px;
+  height: var(--barra-fechada);
+  display: grid;
+  place-items: center;
+  padding: 0 0 1px;
+  border: none;
+  border-radius: 0 0 13px 13px;
+  background: var(--notch-fundo);
+  opacity: 0;
+  transform: translateX(-16px) scale(0.55);
+  transform-origin: 0 0;
+  pointer-events: none;
+  transition:
+    transform var(--duracao-split) var(--mola-split),
+    opacity 0.18s,
+    left var(--duracao-redimensionar) var(--mola-redimensionar);
+}
+
+.ilha-bolha.visivel {
+  opacity: 1;
+  transform: none;
+  pointer-events: auto;
+}
+
+.ilha-bolha:focus-visible {
+  outline: 2px solid var(--destaque);
+  outline-offset: -2px;
+}
+
+/* ---------- espiar: o mouse parado faz a ilha crescer com controles ---------- */
+.notch-sombra.espiando,
+.notch-sombra.espiando:has(.notch:not(.aberto) .pilula:hover) {
+  --ph: 40px;
+  --pr: 19px;
+}
+
+.notch-sombra.espiando .pilula {
+  height: 40px;
+}
+
+.camada-fechada .marca.ilha.espiar-ativo,
+.camada-fechada .marca.ilha:has(.ilha-aviso) {
+  display: flex;
+  justify-content: center;
+}
+
+.camada-fechada .marca.ilha.espiar-ativo {
+  height: 40px;
+  padding: 0 7px;
+}
+
+.pilula:hover .marca.ilha.espiar-ativo {
+  transform: none;
+}
+
+.ilha-espiar {
+  display: flex;
+  align-items: center;
+  animation: ilha-troca 0.36s var(--mola-aparecer) both;
+}
+
+.espiar {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.espiar-capa {
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  overflow: hidden;
+  border-radius: 7px;
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--texto2);
+}
+
+.espiar-capa img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.espiar-texto {
+  min-width: 0;
+  max-width: 170px;
+  display: flex;
+  flex-direction: column;
+  line-height: 1.2;
+  text-align: left;
+}
+
+.espiar-texto strong,
+.espiar-texto span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.espiar-texto strong {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--texto);
+}
+
+.espiar-texto span {
+  font-size: 10.5px;
+  color: var(--texto2);
+}
+
+.espiar-foco strong,
+.espiar-data strong {
+  font-family: var(--display);
+  font-size: 13px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.espiar-foco strong.timer-foco {
+  color: var(--destaque);
+}
+
+.espiar-data .logo-nexo {
+  height: 15px;
+}
+
+.espiar-data .espiar-texto span::first-letter {
+  text-transform: uppercase;
+}
+
+.espiar-controles {
+  display: inline-flex;
+  gap: 2px;
+  margin-left: 2px;
+}
+
+.espiar-botao {
+  width: 27px;
+  height: 27px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  color: var(--texto);
+  transition: background 0.15s, scale 0.12s;
+}
+
+.espiar-botao:hover {
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.espiar-botao:active {
+  scale: 0.9;
+}
+
+.espiar-botao.principal {
+  background: rgba(155, 203, 255, 0.16);
+  color: var(--destaque);
+}
+
+/* ---------- avisos rápidos (volume, Casa...) ---------- */
+.ilha-aviso {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 4px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--texto);
+  white-space: nowrap;
+  animation: ilha-troca 0.36s var(--mola-aparecer) both;
+}
+
+.ilha-aviso svg {
+  flex-shrink: 0;
+  color: var(--destaque);
+}
+
+.ilha-aviso-texto {
+  max-width: 200px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-variant-numeric: tabular-nums;
+}
+
+.ilha-aviso-barra {
+  width: 72px;
+  height: 4px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.15);
+}
+
+.ilha-aviso-barra i {
+  display: block;
+  height: 100%;
+  border-radius: 2px;
+  background: var(--destaque);
+  transform-origin: left;
+  transition: transform 0.22s var(--curva);
+}
+
+/* ---------- cor da capa: ondas e um brilho leve embaixo da ilha ---------- */
+.notch-sombra.com-cor .ilha-ondas i {
+  background: color-mix(in srgb, rgb(var(--cor-ilha)) 55%, white);
+}
+
+.notch-sombra.com-cor:not(:has(.notch.aberto)) {
+  filter: drop-shadow(0 7px 9px rgba(0, 0, 0, 0.6)) drop-shadow(0 2px 9px rgb(var(--cor-ilha) / 0.42));
+}
+
+/* ---------- profundidade no painel aberto ---------- */
+.notch-painel {
+  background:
+    radial-gradient(90% 70% at 50% 115%, rgba(155, 203, 255, 0.07), transparent 65%),
+    linear-gradient(180deg, transparent 40%, rgba(255, 255, 255, 0.018));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ilha-bolha,
+  .ilha-espiar,
+  .ilha-aviso {
+    transition-duration: 0.01ms;
+    animation-duration: 0.01ms;
+  }
+}
+
+/* ---------- letra na ilha: largura fixa (a ilha não muda de tamanho a cada linha) ---------- */
+.ilha-letra {
+  width: 190px;
+  overflow: hidden;
+  text-align: center;
+  white-space: nowrap;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--texto);
+}
+
+.ilha-letra > span {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  animation: ilha-letra 0.42s var(--mola-aparecer) both;
+}
+
+@keyframes ilha-letra {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+    filter: blur(2px);
+  }
+}

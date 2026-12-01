@@ -9,6 +9,6 @@ export default {
   nome: 'Sistema',
   Icone: IconeSistema,
   usarEstado: useSistema,
-  Indicador: null,
+  ilha: null,
   Painel: PainelSistema,
 };

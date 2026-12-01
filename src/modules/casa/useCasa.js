@@ -2,9 +2,24 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { registrarAcao } from '../../core/acoes';
 import { casaApi } from './api';
 import { usePreferencias } from '../../core/usePreferencias';
+import { mostrarAviso } from '../../core/avisos';
+import { IconeAr, IconeLampada, IconeProjetor, IconeTomada } from '../../core/icones';
 
 const ATUALIZAR_ABERTO_MS = 4000; // o servidor responde do cache, então é barato
 const ERRO_SOME_MS = 6000;
+const ICONE_TIPO = { light: IconeLampada, switch: IconeTomada, cloud_ac: IconeAr, ir_remote: IconeProjetor };
+
+// aviso rápido na ilha com o que mudou ("Luz da mesa ligada", "Ar-condicionado em 20°")
+function avisarMudanca(antes, depois) {
+  if (!depois) return;
+  const icone = ICONE_TIPO[depois.tipo];
+  if (antes?.temperatura !== depois.temperatura && depois.temperatura != null) {
+    mostrarAviso({ chave: `casa-${depois.id}`, icone, texto: `${depois.nome} em ${depois.temperatura}°` });
+  } else if (antes?.ligado !== depois.ligado && depois.ligado != null) {
+    const fem = /^(luz|l[aâ]mpada|tomada|tv|televis)/i.test(depois.nome);
+    mostrarAviso({ chave: `casa-${depois.id}`, icone, texto: `${depois.nome} ${depois.ligado ? (fem ? 'ligada' : 'ligado') : fem ? 'desligada' : 'desligado'}` });
+  }
+}
 
 export function useCasa({ painelAberto }) {
   const [status, setStatus] = useState({ estado: 'iniciando', motivo: null });
@@ -58,7 +73,10 @@ export function useCasa({ painelAberto }) {
     const r = await chamada();
     setPendentes(({ [id]: _, ...resto }) => resto);
     if (r?.ok && r.dados?.id) {
-      setDispositivos((lista) => lista?.map((d) => (d.id === id ? r.dados : d)) ?? lista);
+      setDispositivos((lista) => {
+        avisarMudanca(lista?.find((d) => d.id === id), r.dados);
+        return lista?.map((d) => (d.id === id ? r.dados : d)) ?? lista;
+      });
     } else if (r && !r.ok) {
       mostrarErro(id, r.erro || 'Não deu certo');
     }

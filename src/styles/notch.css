@@ -11,12 +11,12 @@
    recorte. */
 :root {
   --notch-fundo: #05070a;
-  --barra-fechada: 26px;
-  --barra-hover: 30px;
+  --barra-fechada: 24px;
+  --barra-hover: 27px;
   --barra-aberta: 48px;
   --altura-painel: min(330px, calc(100vh - var(--barra-aberta) - 26px));
-  /* largo e baixo; sobra 12px de cada lado da janela para a sombra */
-  --largura-aberto: min(796px, calc(100vw - 24px));
+  /* largo e baixo; sobra folga em volta (janela 880 × 440) para a sombra inteira */
+  --largura-aberto: min(796px, calc(100vw - 84px));
   --curva: cubic-bezier(0.32, 0.72, 0, 1);
   --duracao: 0.34s;
   /* mola amortecida (2% de overshoot), gerada a partir de z = 0.78, w = 13 */
@@ -33,7 +33,7 @@
 /* invólucro: posiciona o notch e desenha a sombra do recorte */
 .notch-sombra {
   --ph: var(--barra-fechada);
-  --pr: 13px;
+  --pr: 12px;
   --ombro: 9px;
   --ombro-escala: 0.75; /* 9px de 12px */
   position: absolute;
@@ -47,14 +47,15 @@
 /* hover na pílula fechada: cresce 4px e ganha um brilho azul por baixo */
 .notch-sombra:has(.notch:not(.aberto) .pilula:hover) {
   --ph: var(--barra-hover);
-  --pr: 15px;
+  --pr: 13.5px;
   filter: drop-shadow(0 7px 9px rgba(0, 0, 0, 0.6)) drop-shadow(0 4px 8px rgba(155, 203, 255, 0.35));
 }
 
 .notch-sombra:has(.notch.aberto) {
   --ombro: 12px;
   --ombro-escala: 1;
-  filter: drop-shadow(0 18px 22px rgba(0, 0, 0, 0.75));
+  /* duas camadas curtas: cabem na folga da janela (cortada, a sombra vira uma linha reta) */
+  filter: drop-shadow(0 10px 14px rgba(0, 0, 0, 0.55)) drop-shadow(0 2px 4px rgba(0, 0, 0, 0.35));
 }
 
 .notch {
@@ -87,21 +88,21 @@
 
 .ombro-esq {
   background: radial-gradient(circle at 0 100%, transparent 11.5px, var(--notch-fundo) 12px);
-  transform: translateX(calc(var(--pw) / -2 - (var(--ph) - var(--barra-fechada)) / 2 - var(--ombro)))
+  transform: translateX(calc(var(--pw) / -2 - (var(--ph) - var(--barra-fechada)) / 2 - var(--ombro) + 0.5px))
     scale(var(--ombro-escala));
 }
 
 .ombro-dir {
   background: radial-gradient(circle at 100% 100%, transparent 11.5px, var(--notch-fundo) 12px);
-  transform: translateX(calc(var(--pw) / 2 + (var(--ph) - var(--barra-fechada)) / 2)) scale(var(--ombro-escala));
+  transform: translateX(calc(var(--pw) / 2 + (var(--ph) - var(--barra-fechada)) / 2 - 0.5px)) scale(var(--ombro-escala));
 }
 
 .notch-sombra:has(.notch.aberto) .ombro-esq {
-  transform: translateX(calc(var(--largura-aberto) / -2 - 12px)) scale(1);
+  transform: translateX(calc(var(--largura-aberto) / -2 - 11.5px)) scale(1);
 }
 
 .notch-sombra:has(.notch.aberto) .ombro-dir {
-  transform: translateX(calc(var(--largura-aberto) / 2)) scale(1);
+  transform: translateX(calc(var(--largura-aberto) / 2 - 0.5px)) scale(1);
 }
 
 /* ---------- camadas ---------- */
@@ -139,51 +140,204 @@
   transition: opacity 0.26s 0.06s, transform var(--duracao-mola) var(--mola);
 }
 
-/* ---------- pílula fechada ---------- */
-.camada-fechada .marca {
-  height: var(--barra-fechada);
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  padding: 0 13px;
-  border: none;
-  background: transparent;
-  color: var(--texto);
-  white-space: nowrap;
-  transition: transform var(--duracao) var(--curva), color 0.2s;
-}
-
-.pilula:hover .marca {
-  color: #fff;
-  transform: translateY(2px); /* acompanha a pílula que cresceu 4px */
-}
-
 .logo-nexo {
   width: auto;
   height: 13px;
   flex-shrink: 0;
 }
 
-.marca-nome {
+/* ---------- pílula fechada: a "ilha" ----------
+   Três zonas: as laterais têm largura fixa (o centro fica sempre no meio).
+   Esquerda: ondas da música ou o logo. Centro: hora, timer, nome da música ou
+   a voz. Direita: capa ou o microfone. Tudo em branco sobre preto. */
+.camada-fechada .marca.ilha {
+  height: var(--barra-fechada);
+  display: grid;
+  grid-template-columns: 18px auto 18px;
+  align-items: center;
+  gap: 10px;
+  padding: 0 7px;
+  border: none;
+  background: transparent;
+  color: var(--texto);
+  white-space: nowrap;
+  transition: transform var(--duracao) var(--curva);
+}
+
+.pilula:hover .marca.ilha {
+  transform: translateY(1.5px); /* acompanha a pílula que cresceu 3px */
+}
+
+.ilha-lado {
+  width: 18px;
+  height: 18px;
+  display: grid;
+  place-items: center;
+}
+
+.ilha-lado .logo-nexo {
+  height: 11px;
+  color: var(--texto);
+}
+
+.ilha-centro {
+  min-width: 40px;
+  display: flex;
+  justify-content: center;
+  animation: ilha-troca 0.32s var(--mola) both;
+}
+
+@keyframes ilha-troca {
+  from {
+    opacity: 0;
+    transform: translateY(3px) scale(0.96);
+    filter: blur(2px);
+  }
+}
+
+.ilha-hora {
   font-family: var(--display);
   font-weight: 700;
   font-size: 11.5px;
   letter-spacing: 0.02em;
+  font-variant-numeric: tabular-nums;
+  color: var(--texto);
 }
 
-/* seta de "abre" só no hover da pílula fechada */
-.seta-abrir {
-  width: 0;
-  margin-left: -7px;
-  opacity: 0;
+/* nome da música no centro (hover ou troca de faixa) */
+.ilha-titulo {
+  max-width: 210px;
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  overflow: hidden;
+  font-size: 11.5px;
+}
+
+.ilha-titulo strong {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: 600;
+  color: #fff;
+}
+
+.ilha-titulo span {
+  flex-shrink: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
   color: var(--texto2);
-  transition: width 0.2s var(--curva), margin 0.2s var(--curva), opacity 0.15s;
 }
 
-.pilula:hover .seta-abrir {
-  width: 10px;
-  margin-left: 0;
+/* ondas: 5 barras centradas. Reais: a altura vem do som (JS, ~30 qps).
+   Animadas (sem captura): balançam ~6 s quando a faixa começa e descansam. */
+.ilha-ondas {
+  height: 11px;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.ilha-ondas i {
+  width: 2px;
+  height: 11px;
+  border-radius: 2px;
+  background: var(--destaque);
+  transform: scaleY(0.3);
+}
+
+.ilha-ondas.animadas.tocando i {
+  animation: ilha-barra 0.9s ease-in-out 7 alternate;
+}
+
+.ilha-ondas.animadas i:nth-child(2) { animation-duration: 0.7s; animation-delay: -0.3s; transform: scaleY(0.75); }
+.ilha-ondas.animadas i:nth-child(3) { animation-duration: 1.05s; animation-delay: -0.6s; transform: scaleY(0.5); }
+.ilha-ondas.animadas i:nth-child(4) { animation-duration: 0.8s; animation-delay: -0.15s; transform: scaleY(0.9); }
+.ilha-ondas.animadas i:nth-child(5) { animation-duration: 0.95s; animation-delay: -0.45s; transform: scaleY(0.4); }
+
+@keyframes ilha-barra {
+  from { transform: scaleY(0.25); }
+  to { transform: scaleY(1); }
+}
+
+.ilha-ondas.pausado i {
+  opacity: 0.45;
+  transform: scaleY(0.2) !important;
+  transition: transform 0.3s, opacity 0.3s;
+}
+
+/* capa: clicar pausa/continua (o ícone aparece no hover) */
+.ilha-capa {
+  position: relative;
+  width: 18px;
+  height: 18px;
+  display: grid;
+  place-items: center;
+  border-radius: 5px;
+  overflow: visible;
+  background: rgba(255, 255, 255, 0.1);
+  color: var(--texto2);
+}
+
+.ilha-capa img {
+  width: 100%;
+  height: 100%;
+  border-radius: 5px;
+  object-fit: cover;
+  transition: opacity 0.2s, filter 0.2s;
+}
+
+.ilha-capa.pausada img {
+  opacity: 0.55;
+  filter: grayscale(0.6);
+}
+
+.ilha-capa-acao {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 6px;
+  background: rgba(0, 0, 0, 0.55);
+  color: #fff;
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+
+.ilha-capa:hover .ilha-capa-acao {
   opacity: 1;
+}
+
+/* microfone mudo com a capa ocupando a direita: um ponto vermelho no canto */
+.ilha-selo-mudo {
+  position: absolute;
+  top: -2px;
+  right: -2px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--perigo);
+  box-shadow: 0 0 0 2px var(--notch-fundo);
+}
+
+.ilha-mic {
+  display: grid;
+  place-items: center;
+  color: var(--fraco);
+  transition: color 0.2s;
+}
+
+.pilula:hover .ilha-mic {
+  color: var(--texto2);
+}
+
+.ilha-mic.mudo {
+  color: var(--perigo);
+}
+
+.ilha-mic.indisponivel {
+  color: var(--ambar);
 }
 
 .marca:focus-visible,
@@ -191,24 +345,6 @@
 .botao-menu:focus-visible {
   outline: 2px solid var(--destaque);
   outline-offset: -2px;
-}
-
-.indicadores {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-}
-
-/* divisor fino entre a marca e os indicadores */
-.indicadores::before {
-  content: '';
-  width: 1px;
-  height: 11px;
-  background: rgba(255, 255, 255, 0.14);
-}
-
-.indicadores:empty {
-  display: none;
 }
 
 /* timer do Pomodoro na pílula fechada, com um pontinho antes */

@@ -42,6 +42,13 @@ export function fraseDaAcao({ id, args = {} }, r) {
       return 'Pomodoro pausado.';
     case 'casa.ligar':
       return d.nome ? `${d.nome} ligado.` : 'Ligado.';
+    case 'todoist.hoje':
+      if (!d.total) return 'Nada para hoje no Todoist.';
+      return `${d.total} ${d.total === 1 ? 'tarefa' : 'tarefas'} hoje${d.atrasadas ? `, ${d.atrasadas} atrasada${d.atrasadas > 1 ? 's' : ''}` : ''}: ${d.tarefas.slice(0, 3).map((t) => t.titulo).join(', ')}.`;
+    case 'todoist.adicionar':
+      return d.titulo ? `Adicionei ${d.titulo}.` : 'Adicionei.';
+    case 'todoist.concluir':
+      return d.titulo ? `${d.titulo}: feita.` : 'Feita.';
     case 'casa.desligar':
       return d.nome ? `${d.nome} desligado.` : 'Desligado.';
     case 'casa.temperatura':
@@ -51,7 +58,7 @@ export function fraseDaAcao({ id, args = {} }, r) {
   }
 }
 
-export const INFORMATIVAS = new Set(['sistema.horaData', 'musica.oQueToca']);
+export const INFORMATIVAS = new Set(['sistema.horaData', 'musica.oQueToca', 'todoist.hoje']);
 
 // frase final: erro primeiro; ações que informam algo; a frase do Groq; ou as frases das ações
 export function fraseDoPlano(plano, execucoes) {

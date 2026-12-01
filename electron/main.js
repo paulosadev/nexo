@@ -25,6 +25,8 @@ const { Musica } = require('./musica');
 const { Preferencias } = require('./preferencias');
 const { Icones } = require('./icones');
 const { registrarConfiguracoes } = require('./configuracoes');
+const { Todoist } = require('./todoist');
+const { Letras } = require('./letras');
 const { EventosAssistente } = require('./assistente-eventos');
 
 // A janela tem SEMPRE o tamanho do maior painel e fica colada no topo (y da
@@ -33,11 +35,13 @@ const { EventosAssistente } = require('./assistente-eventos');
 // troca recolhida/aberta: sem flicker e sem o bug de janela que "cresce" em
 // escala de tela diferente de 100% (o Electron já trabalha em DIP).
 // aberto, o painel cresce na horizontal (largo e baixo, como um notch expandido)
-const JANELA = { largura: 820, altura: 420 };
+// folga em volta do painel aberto (796 × 378) para a sombra não ser cortada na borda
+// da janela transparente (cortada, ela vira uma linha reta visível em fundo claro)
+const JANELA = { largura: 880, altura: 440 };
 const ALTURA_MINIMA = 300;
 const URL_WEB_FOCO = 'https://focoaprova.vercel.app';
 const ATALHO_CONFIG = 'CommandOrControl+Shift+,'; // abre as Configurações
-const MODULOS = ['foco', 'casa', 'musica', 'sistema']; // ids válidos vindos da interface
+const MODULOS = ['inicio', 'foco', 'casa', 'musica', 'sistema']; // ids válidos vindos da interface
 const ICONE = path.join(__dirname, '..', 'build', 'icon.png');
 const ICONE_TRAY = path.join(__dirname, '..', 'build', 'tray.png');
 
@@ -141,6 +145,10 @@ ipcMain.handle('assistente:responder', (_e, dados) => {
   return reqVoz('POST', '/voz/responder', corpo);
 });
 ipcMain.handle('assistente:memoria', () => reqVoz('GET', '/voz/memoria'));
+// clima da aba Início (Open-Meteo pelo assistente, com cache de 10 min)
+ipcMain.handle('assistente:clima', (_e, cidade) =>
+  typeof cidade === 'string' && cidade.trim() && cidade.length <= 80 ? reqVoz('GET', `/clima?cidade=${encodeURIComponent(cidade.trim())}`) : { ok: false, erro: 'Cidade inválida' },
+);
 // histórico de "Oi, Nexo" (só horários) e a marcação "não fui eu"
 ipcMain.handle('assistente:ativacoes', () => reqVoz('GET', '/voz/ativacoes'));
 ipcMain.handle('assistente:marcar-ativacao', (_e, id, falso) =>
@@ -278,6 +286,64 @@ ipcMain.handle('sistema:mudar-volume', (_e, pedido) => {
 ipcMain.handle('assistente:status', () => assistente.status);
 ipcMain.handle('assistente:reconectar', () => assistente.iniciar());
 
+// ------------------------------------------------------------------ Todoist
+// %APPDATA%\Nexo\todoist\token.bin (cifrado com DPAPI). As tarefas não são salvas no PC.
+const todoist = new Todoist({
+  pastaDados: path.join(PASTA_NEXO, 'todoist'),
+  cofre: {
+    disponivel: () => safeStorage.isEncryptionAvailable(),
+    cifrar: (texto) => safeStorage.encryptString(texto),
+    decifrar: (buf) => safeStorage.decryptString(buf),
+  },
+  fetch: (url, opcoes) => net.fetch(url, opcoes),
+});
+
+async function noTodoist(fn) {
+  try {
+    return { ok: true, dados: (await fn()) ?? null };
+  } catch (e) {
+    return { ok: false, erro: e.message || String(e), status: e.status ?? 0 };
+  }
+}
+
+ipcMain.handle('todoist:situacao', () => ({ ok: true, dados: todoist.situacao() }));
+ipcMain.handle('todoist:salvar-token', (_e, token) => todoist.salvarToken(typeof token === 'string' ? token : ''));
+ipcMain.handle('todoist:desconectar', async (e) => {
+  const { response } = await dialog.showMessageBox(BrowserWindow.fromWebContents(e.sender) ?? janela, {
+    type: 'question',
+    buttons: ['Desconectar', 'Cancelar'],
+    defaultId: 1,
+    cancelId: 1,
+    title: 'Desconectar o Todoist',
+    message: 'Desconectar o Todoist do Nexo?',
+    detail: 'O token salvo neste PC será apagado. Suas tarefas continuam no Todoist.',
+  });
+  if (response !== 0) return { ok: false, cancelado: true };
+  todoist.apagarToken();
+  return { ok: true };
+});
+ipcMain.handle('todoist:hoje', () => noTodoist(() => todoist.hoje()));
+// a aba Início mostra a visão Hoje do Todoist (atrasadas + hoje), sem separar por projeto
+ipcMain.handle('todoist:tarefas', () => noTodoist(() => todoist.tarefas({ tipo: 'hoje' })));
+ipcMain.handle('todoist:adicionar', (_e, texto, quando) =>
+  typeof texto === 'string' && texto.trim() && texto.length <= 500 && (quando == null || (typeof quando === 'string' && quando.length <= 100))
+    ? noTodoist(() => todoist.adicionar(texto, quando))
+    : { ok: false, erro: 'Pedido inválido' },
+);
+ipcMain.handle('todoist:concluir', (_e, id) => noTodoist(() => todoist.concluir(id)));
+// criar tarefa: abre o app do Todoist na tela de nova tarefa (sem o app, o site)
+ipcMain.handle('todoist:abrir-app', async (_e, tela) => {
+  const url = tela === 'hoje' ? 'todoist://today' : 'todoist://addtask';
+  try {
+    await shell.openExternal(url);
+  } catch {
+    await shell.openExternal('https://app.todoist.com/app/today');
+  }
+  setExpandida(false); // o Todoist fica na frente
+  return { ok: true };
+});
+ipcMain.handle('todoist:reabrir', (_e, id) => noTodoist(() => todoist.reabrir(id)));
+
 // ------------------------------------------------------------------ Música
 // %APPDATA%\Nexo\musica: config.json (Client ID) e tokens.bin (cifrado com DPAPI)
 const musica = new Musica({
@@ -307,6 +373,16 @@ async function naMusica(fn) {
 }
 
 const TIPOS_BUSCA = new Set(['track', 'artist', 'album', 'playlist']);
+
+// letra sincronizada da faixa atual (LRCLIB). Só nome, artista, álbum e duração saem do PC.
+const letras = new Letras({ fetch: (url, opcoes) => net.fetch(url, opcoes) });
+const textoCurto = (v) => typeof v === 'string' && v.length <= 200;
+ipcMain.handle('musica:letra', (_e, faixa) => {
+  const f = faixa ?? {};
+  if (!textoCurto(f.titulo) || !textoCurto(f.artista) || (f.album != null && !textoCurto(f.album)) || (f.duracaoMs != null && !Number.isFinite(f.duracaoMs)))
+    return { ok: false, erro: 'Pedido inválido' };
+  return naMusica(() => letras.buscar(f));
+});
 
 ipcMain.handle('musica:situacao', () => ({ ok: true, dados: musica.situacao() }));
 ipcMain.handle('musica:salvar-client-id', (_e, id) => musica.salvarClientId(typeof id === 'string' ? id : ''));
@@ -675,6 +751,13 @@ function criarJanela() {
       backgroundThrottling: false, // o timer não pode "dormir" sem foco
       autoplayPolicy: 'no-user-gesture-required', // a voz responde sem clique (o pedido é falado)
     },
+  });
+
+  // ondas da música: a pílula pode pedir SÓ o áudio do sistema (loopback do
+  // Windows). Imagem da tela nunca é liberada, e outras janelas não recebem nada.
+  janela.webContents.session.setDisplayMediaRequestHandler((pedido, responder) => {
+    const daPilula = pedido.frame && janela && !janela.isDestroyed() && pedido.frame.top === janela.webContents.mainFrame;
+    responder(daPilula && pedido.audioRequested && !pedido.videoRequested ? { audio: 'loopback' } : {});
   });
 
   garantirNoTopo();

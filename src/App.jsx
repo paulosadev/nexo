@@ -5,6 +5,8 @@ import { usePreferencias } from './core/usePreferencias';
 import { useVoz } from './core/useVoz';
 import { useConversa } from './core/conversa';
 import Notch from './core/Notch';
+import { mostrarAviso } from './core/avisos';
+import { IconeMudo, IconeVolume } from './core/icones';
 
 // o que cada opção de "o que mostrar na pílula fechada" deixa aparecer
 const NA_PILULA = {
@@ -18,6 +20,22 @@ export default function App() {
   const janela = useJanela();
   const prefs = usePreferencias();
   const voz = useVoz();
+
+  // volume mudou (teclas, Windows, outro app): aviso rápido na ilha com a barrinha
+  useEffect(
+    () =>
+      window.nexo?.assistente?.aoEvento?.(({ tipo, dados }) => {
+        if (tipo !== 'volume') return;
+        mostrarAviso({
+          chave: 'volume',
+          icone: dados.mudo ? IconeMudo : IconeVolume,
+          texto: dados.mudo ? 'Sem som' : `${dados.nivel}%`,
+          valor: dados.mudo ? 0 : dados.nivel / 100,
+          duracao: 1600,
+        });
+      }),
+    [],
+  );
 
   // MODULOS é uma lista fixa, então os hooks são chamados sempre na mesma ordem
   const estados = {};
@@ -50,7 +68,7 @@ export default function App() {
   const modulos = prefs.ordemAbas
     .map((id) => MODULOS.find((m) => m.id === id))
     .filter(Boolean)
-    .map((m) => (m.Indicador && !permitidos.includes(m.id) ? { ...m, Indicador: null } : m));
+    .map((m) => (m.ilha && !permitidos.includes(m.id) ? { ...m, ilha: null } : m));
 
   return <Notch modulos={modulos} estados={estados} janela={janela} voz={voz} />;
 }

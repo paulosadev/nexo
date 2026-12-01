@@ -302,7 +302,10 @@ async function testarBloqueio() {
     fs.writeFileSync(path.join(pasta, 'preferencias.json'), '{"duplicarAoBloquear": "x", "extra": 1}');
     confere(new Preferencias(pasta).obter('duplicarAoBloquear') === true && !('extra' in new Preferencias(pasta).todas()), 'arquivo editado com lixo volta ao padrão');
     confere(p.definir('atalho', 'CommandOrControl+Alt+N') && !p.definir('atalho', 'N') && !p.definir('atalho', 'Shift+Shift+A') && !p.definir('atalho', 'Ctrl+&& calc'), 'atalho: precisa de modificador e tecla válida');
-    confere(p.definir('ordemAbas', ['sistema', 'foco', 'casa', 'musica']) && !p.definir('ordemAbas', ['foco', 'foco', 'casa', 'musica']) && !p.definir('ordemAbas', ['foco']), 'ordem das abas: só permutações dos módulos');
+    confere(p.definir('ordemAbas', ['sistema', 'inicio', 'foco', 'casa', 'musica']) && !p.definir('ordemAbas', ['inicio', 'foco', 'foco', 'casa', 'musica']) && !p.definir('ordemAbas', ['foco']), 'ordem das abas: só permutações dos módulos');
+    fs.writeFileSync(path.join(pasta, 'preferencias.json'), '{"ordemAbas": ["sistema", "foco", "casa", "musica"]}');
+    confere(JSON.stringify(new Preferencias(pasta).obter('ordemAbas')) === JSON.stringify(['inicio', 'sistema', 'foco', 'casa', 'musica']), 'ordem salva antes da aba Início: mantida, com o Início na frente');
+    confere(p.definir('cidade', 'Recife') && !p.definir('cidade', '<script>') && !p.definir('cidade', 'x'.repeat(81)), 'cidade: texto curto, sem < >');
     confere(p.definir('casaApelidos', { abc_1: { nome: 'Luz do quarto', icone: 'lampada' } }) && !p.definir('casaApelidos', { 'x y': { nome: 'a' } }) && !p.definir('casaApelidos', { a: { icone: '<svg>' } }), 'apelidos da Casa validados');
     confere(!p.definir('pilulaMostra', 'tudo') && p.definir('pilulaMostra', 'timer'), 'pílula mostra: só opções conhecidas');
     confere(p.definir('monitor', '2528732444') && !p.definir('monitor', '../x'), 'monitor: principal ou id numérico');
